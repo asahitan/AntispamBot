@@ -276,45 +276,126 @@ html[data-theme="discord"] .theme-toggle button[aria-pressed="true"]{background:
   <div class="wrap">
     <div class="section-head">
       <h1>Privacy Policy</h1>
-      <p>Last updated <code>November 15, 2026</code>.</p>
+      <p>Last updated <code>November 30, 2026</code>.</p>
     </div>
     <div class="legal-content">
 
-      <p>This Privacy Policy explains what information Antispam ("we", "us", "our") collects through the Antispam Discord bot and the antispambot.top website (together, the "Service"), and how that information is used.</p>
+      <p>This Privacy Policy explains what information Antispam ("we", "us", "our") collects through the Antispam Discord bot, its verification pages and the antispambot.top website (together, the "Service"), how that information is used, who receives it and how long it is kept. Which information is processed depends on the features a server's administrators turn on and the features you use.</p>
 
-      <h2>1. Information We Collect</h2>
-      <p>To provide moderation features, the bot may process:</p>
+      <h2>1. Information the Bot Processes</h2>
+
+      <p>The bot receives events and information from Discord for the servers it is in, including messages and their content, attachments, member joins and leaves, reactions, profiles (user ID, username, display name, avatar, account age, join time, status), roles, channels and server settings. Much of this is only checked in the moment. We store the following:</p>
+
       <ul>
-        <li>Discord user IDs, usernames, and server (guild) IDs;</li>
-        <li>Message metadata relevant to spam or abuse detection (such as timestamps and message frequency);</li>
-        <li>Server configuration settings chosen by a server's administrators;</li>
-        <li>Moderation action logs (such as warnings, mutes, kicks, or bans issued through the bot).</li>
-      </ul>
-      <p>We do not collect payment information, and the website does not require you to create an account or submit personal contact details to view public pages such as this one or the announcements feed.</p>
-
-      <h2>2. How We Use Information</h2>
-      <p>Information is used only to operate and improve the Service, including:</p>
-      <ul>
-        <li>Detecting and acting on spam, raids, or abusive behavior;</li>
-        <li>Applying the moderation settings a server's administrators have configured;</li>
-        <li>Diagnosing technical issues and maintaining reliability of the Service.</li>
-      </ul>
-      <p>We do not sell the information collected through the bot, and we do not use it for advertising. Advertising on the website is described in Section 5.</p>
-
-      <h2>3. Data Retention</h2>
-      <p>Moderation logs and configuration data are retained for as long as the bot remains in a server, or as needed to provide the Service. Data associated with a server is deleted or anonymized within a reasonable period after the bot is removed from that server.</p>
-
-      <h2>4. Sharing of Information</h2>
-      <p>We do not share personal information with third parties except:</p>
-      <ul>
-        <li>With infrastructure providers that host or operate the Service on our behalf, under obligations to protect that data;</li>
-        <li>With third-party advertising vendors, such as Google, through the cookies and similar technologies used to show ads on the website, as described in Section 5;</li>
-        <li>Where required to comply with applicable law, legal process, or a valid governmental request;</li>
-        <li>To protect the rights, safety, or property of our users, Discord communities, or the public.</li>
+        <li><strong>Server settings:</strong> server, channel, role and user IDs, and what administrators set up, such as filters, filtered words, allow and exemption lists, custom messages, auto-responses, sticky messages, panels, trusted users, co-owners and bot appearance;</li>
+        <li><strong>Removed messages:</strong> when anti-spam protection deletes messages, we may keep a copy of the text with the server, channel and user IDs and the time;</li>
+        <li><strong>Moderation records:</strong> warnings, filtered-word hits (including username and the word matched), honeypot catches, bot detections, quarantines, filter statistics and, if warning decay is on, when each warning was first noticed;</li>
+        <li><strong>Raid reports:</strong> the names and IDs of flagged bots and webhooks, when bots joined, who added them, the channels affected, a copy of the spam message text and who decided what to do;</li>
+        <li><strong>Audit log:</strong> changes and security events for protection, co-owner and app appearance settings, such as a wrong password or blocked access, with the person's name, user ID and role, the time, and the old and new values. The server owner can view and export it, and may be sent alerts and summaries;</li>
+        <li><strong>Reaction roles:</strong> which user IDs have already been handled for each emoji, and when temporary roles are due to end;</li>
+        <li><strong>CAPTCHA records:</strong> user and server IDs, the challenge answer, the result, the time, failed attempts and lockouts;</li>
+        <li><strong>Appeals:</strong> when appeals are on, the punishment, its reason and the moderator who gave it, and, if you appeal, your written answers, the decision, who made it and any note;</li>
+        <li><strong>Forms:</strong> your user ID and username, your answers (which may include anything a form asks for, such as an email address), a copy of files you upload, and the review decision and staff message;</li>
+        <li><strong>Tickets:</strong> a record of who opened, claimed and closed a ticket, when, any answer given when opening it and any closing reason. When a ticket is closed, a transcript of its messages, edits, embeds and attachments is posted to the server's log channel and, if the server enables it, sent to the member who opened it;</li>
+        <li><strong>Role Restore:</strong> if enabled, the roles and remaining timeout of a member who leaves;</li>
+        <li><strong>Guard backups:</strong> if enabled, a copy of the server's roles, channels, channel permissions and recent messages (up to 30 per text channel, with the author's display name and avatar link), used to rebuild after an attack. If the server owner sets a Guard password and recovery answer, we store them only as salted hashes.</li>
       </ul>
 
-      <h2>5. Advertising and Cookies</h2>
-      <p>The website may display advertisements provided by third-party vendors, including Google through Google AdSense. Information the bot processes (described in Section 1) is not used to select or target these ads.</p>
+      <p>Information that the bot posts into a server (for example logs, transcripts and form answers) can be read by whoever that server gives access to those channels.</p>
+
+      <h2>2. Link Verification</h2>
+
+      <p>A server may ask you to verify on a private web page instead of solving an image CAPTCHA. Depending on that server's settings, the page checks for alternate accounts and ban evaders, VPN or proxy use and account age, runs a human check, and asks you to sign in with Discord.</p>
+
+      <ul>
+        <li><strong>IP address:</strong> we receive it when you open the page. To recognise a repeat connection we store a keyed hash made from it (a "fingerprint"), not the address itself.</li>
+        <li><strong>VPN or proxy check:</strong> if the server turns it on, or during a raid, your IP address is sent to <a href="https://proxycheck.io" target="_blank" rel="noopener noreferrer">proxycheck.io</a>.</li>
+        <li><strong>Human check:</strong> the page may use Cloudflare Turnstile. Cloudflare then receives information about your browser and connection, including your IP address, and handles it under its own privacy policy.</li>
+        <li><strong>Discord sign-in:</strong> if required, we ask only for the "identify" permission, use your account ID and name to confirm the link is yours, and then revoke the access. We do not keep the access token.</li>
+        <li><strong>Browser language and server logo:</strong> your browser language is used to translate the page. If a server added a logo, your browser loads it from the address that server chose.</li>
+        <li><strong>What staff see:</strong> the server's administrators or staff may be shown results, such as a possible match with another account.</li>
+      </ul>
+
+      <p>How long link verification data is kept:</p>
+
+      <ul>
+        <li>Fingerprints: as long as the server chooses, which can be indefinitely. A server can also delete them when a member leaves.</li>
+        <li>Fingerprints of banned members: 90 days by default (the server can choose up to 365). They are removed if the member is unbanned.</li>
+        <li>The outcome log (user ID, time, outcome and reason) and staff review records (which can include the fingerprint): 90 days.</li>
+        <li>Private verification links: they work for 5 minutes and their records are cleared within a few hours.</li>
+      </ul>
+
+      <p>A server administrator can erase the link verification data kept about a member.</p>
+
+      <h2>3. AI Chat</h2>
+
+      <p>When you use <code>/ask</code>, your prompt, up to five earlier exchanges from the same chat and a hashed identifier derived from your Discord user ID are sent to a third-party AI service, xKiro, and the AI model you select, to produce an answer. Their handling of that information is governed by their own terms and policies. Do not include passwords, payment details or other sensitive information in a prompt.</p>
+
+      <ul>
+        <li>We save your prompts and the answers (answers may be shortened) so you can continue a chat. You can have up to 10 chats of up to 50 exchanges each. A chat is deleted after 30 days without use.</li>
+        <li>You can delete saved chats with <code>/chats delete</code> or <code>/chats clear</code>. This does not delete messages already posted in Discord or anything held by the third-party service.</li>
+        <li>We also keep your last selected model and a daily count of prompts.</li>
+      </ul>
+
+      <h2>4. Other Information You Give Us</h2>
+
+      <ul>
+        <li><strong>Bug reports:</strong> <code>/report</code> sends your description, Discord username, user ID and the email address you enter to our email inbox, and emails you a confirmation. We use Google's Gmail service for this.</li>
+        <li><strong>Antispam Premium:</strong> we check whether you hold the Premium role in our support server, and store your Discord user ID, the servers you activated and when. This record is removed when you deactivate, Premium ends or the bot leaves that server. Payments are handled by Patreon; the bot does not receive your payment details.</li>
+        <li><strong>Public announcements:</strong> messages posted in our official announcement channel are shown publicly on this website with the author's display name and avatar.</li>
+        <li><strong>Support:</strong> anything you send us by email or in our support server.</li>
+      </ul>
+
+      <h2>5. How We Use Information</h2>
+
+      <ul>
+        <li>Detecting and acting on spam, raids, scams, harmful bots and other abuse;</li>
+        <li>Providing the features and settings that servers and users choose;</li>
+        <li>Verifying members, handling appeals, forms and tickets, and restoring servers;</li>
+        <li>Providing Premium features, answering reports and support requests;</li>
+        <li>Diagnosing problems, preventing misuse and keeping the Service reliable;</li>
+        <li>Showing overall statistics on our website, such as the number of servers, members, blocked messages and warnings.</li>
+      </ul>
+
+      <p>Our hosting and web server may also record IP addresses and requests in technical logs.</p>
+
+      <p>We do not sell the information collected through the bot, and we do not use it for advertising. Our team can access stored data when needed to operate, secure and troubleshoot the Service.</p>
+
+      <h2>6. Data Retention</h2>
+
+      <ul>
+        <li><strong>AI chats:</strong> 30 days after last use.</li>
+        <li><strong>Link verification:</strong> see Section 2.</li>
+        <li><strong>Honeypot catch history:</strong> 90 days.</li>
+        <li><strong>Filter statistics:</strong> 35 days.</li>
+        <li><strong>Role Restore:</strong> 30 days by default; the server can choose 1 to 365 days. Saved roles are deleted sooner if they are restored, the member is banned or the feature is turned off.</li>
+        <li><strong>Audit log:</strong> the newest 500 entries by default. The server owner can choose 250 to 2,000 entries, also delete entries older than 30 to 365 days, or clear the log (one entry recording that it was cleared remains). These limits are applied when a new entry is added or the limit is changed, so in a quiet server older entries can stay longer.</li>
+        <li><strong>Raid reports:</strong> 14 days. Records of how often a bot or webhook was flagged last 30 days. Reports posted in Discord stay until someone deletes them.</li>
+        <li><strong>Warnings:</strong> if a server turns on warning decay, each warning expires after the number of days it chose (30 by default, 1 to 365).</li>
+        <li><strong>Reaction roles:</strong> a temporary-role record is removed once it is no longer needed. A handled-reaction record is removed if the reaction is taken off, or cleared after the emoji or panel is removed.</li>
+        <li><strong>Forms:</strong> responses and uploaded files are kept until the response or form is deleted, or you withdraw your answers where the form allows it. Copies already posted or downloaded in Discord may remain.</li>
+        <li><strong>Tickets:</strong> transcripts posted in Discord stay until someone deletes them. Our ticket records have no automatic deletion period.</li>
+        <li><strong>Appeals:</strong> the button to appeal works for 30 days, but appeal records have no automatic deletion period.</li>
+        <li><strong>Guard backups:</strong> while Guard is on, newer backups replace older ones. A backup can still hold messages that were since deleted, and it stays after Guard is turned off until the server deletes it. See below for what happens when the bot is removed.</li>
+        <li><strong>Removed message copies, filtered-word hits, CAPTCHA attempt records, warnings (where warning decay is off), settings and other records:</strong> there is no fixed automatic deletion period for these unless a feature removes them earlier. They are kept until removed or until we act on a deletion request.</li>
+      </ul>
+
+      <p><strong>Removing the bot does not delete all data.</strong> Many settings and records are kept so that a server stays set up if the bot is invited again. Honeypot catch history, bot detection history, temporary-role records and Premium activations are deleted when the bot is removed. A Guard backup is deleted 30 days after removal, unless the server chose to keep it, in which case it is not deleted automatically. To have a server's data deleted, its owner can contact us.</p>
+
+      <h2>7. Sharing of Information</h2>
+
+      <p>We share information only:</p>
+
+      <ul>
+        <li>With Discord, as needed for the bot to work, and with the server where the activity happened;</li>
+        <li>With providers that help us operate the Service, such as hosting, email (Google), AI processing (xKiro), membership (Patreon), VPN detection (proxycheck.io) and security checks (Cloudflare);</li>
+        <li>With third-party advertising vendors, such as Google, through the cookies and similar technologies on the website, as described in Section 8;</li>
+        <li>Where required to comply with applicable law, legal process or a valid governmental request;</li>
+        <li>To protect the rights, safety or property of our users, Discord communities or the public.</li>
+      </ul>
+
+      <h2>8. Advertising and Cookies</h2>
+      <p>The website may display advertisements provided by third-party vendors, including Google through Google AdSense. Information the bot processes (described in Sections 1 to 4) is not used to select or target these ads.</p>
       <p>Third-party vendors, including Google, use cookies to serve ads based on a visitor's prior visits to this website or other websites. Google's use of advertising cookies enables it and its partners to serve ads to visitors based on their visit to this website and/or other sites on the Internet. These vendors may collect information such as your IP address, browser type, device identifiers, and the pages you view, and they handle it under their own privacy policies. We do not control those cookies.</p>
       <ul>
         <li>You can opt out of personalized advertising by visiting <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer">Google's Ads Settings</a>.</li>
@@ -323,16 +404,28 @@ html[data-theme="discord"] .theme-toggle button[aria-pressed="true"]{background:
       </ul>
       <p>To learn more about how Google uses data from sites that partner with it, see <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">How Google uses information from sites or apps that use its services</a>.</p>
 
-      <h2>6. Your Choices</h2>
-      <p>Server administrators can reconfigure or disable bot features, and can remove the bot from a server at any time, which stops further data collection for that server. To request deletion of data associated with your Discord user ID, contact us using the details below.</p>
+      <p>The website also loads fonts from Google Fonts, which means Google receives your IP address, and saves your site design choice in your browser's local storage.</p>
 
-      <h2>7. Children's Privacy</h2>
+      <h2>9. Your Choices and Rights</h2>
+
+      <ul>
+        <li>Administrators can change or turn off features and remove the bot.</li>
+        <li>You can delete your own AI chats with <code>/chats</code>.</li>
+        <li>You can ask us to access, correct or delete information about you by emailing <a href="mailto:antispamdevs@gmail.com">antispamdevs@gmail.com</a> with your Discord user ID. We may need to confirm that the account is yours, and may keep information where the law requires it or where needed to prevent abuse.</li>
+      </ul>
+
+      <p>Depending on where you live, you may have further rights under local law.</p>
+
+      <h2>10. Children's Privacy</h2>
+
       <p>The Service is intended for use in accordance with Discord's own age requirements. We do not knowingly collect information from children below the minimum age permitted by Discord's Terms of Service.</p>
 
-      <h2>8. Changes to This Policy</h2>
+      <h2>11. Changes to This Policy</h2>
+
       <p>We may update this Privacy Policy from time to time. Material changes will be reflected by updating the "Last updated" date above.</p>
 
-      <h2>9. Contact</h2>
+      <h2>12. Contact</h2>
+
       <p>Questions about this Privacy Policy can be sent to <a href="mailto:antispamdevs@gmail.com">antispamdevs@gmail.com</a>.</p>
 
     </div>
