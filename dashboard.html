@@ -268,7 +268,7 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
 #dash label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:12px 0}
 #dash input,#dash select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px 10px}
 #dash select{max-width:70%;text-transform:capitalize}
-#dash select[data-c]{text-transform:none}
+#dash select[data-c],#dash #chSetup,#dash #exFilter{text-transform:none}
 #dash input[type=number]{width:96px;text-align:right;flex:none}
 #dash .card label.stack{flex-direction:column;align-items:stretch;gap:6px}
 #dash textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px 10px;min-height:5rem;resize:vertical}
@@ -278,7 +278,7 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
 #dash button{font:600 .9375rem inherit;font-family:inherit;border:0;border-radius:4px;padding:12px 20px;cursor:pointer;background:var(--brand,var(--ok));color:#fff}
 :root[data-theme=classic] #dash #login,:root[data-theme=classic] #dash #save{color:#08130D}
 #dash #save{position:sticky;bottom:12px;width:100%;box-shadow:0 4px 14px #0006}
-#dash .tabs{display:flex;gap:8px;margin:12px 0 0;border-bottom:1px solid var(--line)}
+#dash .tabs{display:flex;flex-wrap:wrap;gap:0 8px;margin:12px 0 0;border-bottom:1px solid var(--line)}
 #dash .tabs button{background:transparent;color:var(--muted);border-radius:0;border-bottom:3px solid transparent;padding:8px 12px;font-size:.9375rem}
 #dash .tabs button[aria-current]{color:var(--text);border-bottom-color:var(--brand,var(--ok))}
 #dash .card h3{font-size:1.1rem;margin:12px 0}
@@ -609,11 +609,11 @@ let current = "antispam";
 const narrow = matchMedia("(max-width:700px)");
 function show(id){
   const panels = [...document.querySelectorAll(".panel")];
-  // If one part failed to load, show the first one that did.
-  if(panels.length && !panels.some(p => p.dataset.id === id)) id = panels[0].dataset.id;
   current = id;
+  // If that part isn't loaded (yet), show the first one that is, but remember what was asked for.
+  if(panels.length && !panels.some(p => p.dataset.id === id)) id = panels[0].dataset.id;
   panels.forEach(p => p.hidden = p.dataset.id !== id);
-  const menuId = id === "link" || id === "lockdown" ? "captcha" : id;   // Lockdown and Link mode are tabs of CAPTCHA
+  const menuId = CAPTCHA_TABS.some(t => t[0] === id) ? "captcha" : "antispam";   // the other panels are tabs
   document.querySelectorAll("#menu [data-panel]").forEach(b => {
     const on = b.dataset.panel === menuId;
     b.classList.toggle("active", on);
@@ -626,7 +626,9 @@ function dot(id, on){
   b.classList.toggle("on", on);
   b.title = on ? "On" : "Off";
 }
-const tabs = active => `<div class="tabs">${[["captcha","Verification"],["lockdown","Lockdown"],["link","Link mode"]].map(([id,name]) =>
+const CAPTCHA_TABS = [["captcha","Verification"],["lockdown","Lockdown"],["link","Link mode"]];
+const ANTISPAM_TABS = [["antispam","Protection"],["filters","Filters"],["exempt","Exemptions"],["whitelist","Whitelist"],["slowmode","Slowmode"]];
+const tabs = active => `<div class="tabs">${(CAPTCHA_TABS.some(t => t[0] === active) ? CAPTCHA_TABS : ANTISPAM_TABS).map(([id,name]) =>
   `<button type="button" data-tab="${id}" ${id===active?'aria-current="true"':""}>${name}</button>`).join("")}</div>`;
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-tab]");
@@ -846,31 +848,155 @@ $("linkForm").addEventListener("click", async e => {
 
 // Only values the person changed are sent, so changes made in /configure meanwhile are not overwritten.
 const num = (k,text,v,r) => `<label>${text}<input type="number" data-k="${k}" value="${v}" min="${r[0]}" max="${r[1]}"></label>`;
+const PUNISH = ["delete","warn","timeout","kick","ban"];
+let exFilter = "mentions", found = [], found_q = "";
+
+// A dropdown of things to pick, with its button.
+const addRow = (id, act, field, list, first, text, extra="") =>
+  `<div class="row"><select id="${id}" aria-label="${first}">${options(list, first)}</select>${btn(act,text,`data-field="${field}" data-from="${id}" ${extra}`)}</div>`;
+// Saved things, each with a button that takes it away again.
+const list = (items, act, field, none, extra="") => items.length
+  ? `<div class="chips">${items.map(x => `<span>${esc(x.name)}${x.text ? `: ${esc(x.text)}` : ""} ${btn(act,"Remove",`data-field="${field}" data-value="${x.id}" data-name="${esc(x.name)}" aria-label="Remove ${esc(x.name)}" ${extra}`)}</span>`).join("")}</div>`
+  : `<p class="note">${none}</p>`;
+const panel = (id, intro, body) => `<div class="panel" data-id="${id}" hidden><h2>Anti-Spam</h2>${tabs(id)}<p>${intro}</p>${body}</div>`;
+
 function draw(d){
-  const f = d.filters, r = d.ranges;
-  const on = d.punishment !== "off" || d.channels > 0;
-  $("form").innerHTML = `<div class="panel" data-id="antispam" hidden><h2>Anti-Spam</h2>
-  <p>Anti-Spam is <b>${on ? "on" : "off"}</b> on this server. Changes are applied when you press Save changes.</p>`
-  + card("General", `<label>Punishment (server-wide)<select data-k="punishment">${["off","delete","warn","timeout","kick","ban"].map(p=>`<option ${p===d.punishment?"selected":""}>${p}</option>`).join("")}</select></label>
-  ${num("timeout_minutes","Timeout minutes",d.timeout_minutes,[1,40320])}
-  ${num("limit","Messages allowed",d.limit,r.limit)}${num("window","Within seconds",d.window,r.window)}
-  ${d.channels?`<p class="note">${d.channels} channel-only setup(s) are on. Manage them in /configure.</p>`:""}`)
-  + GROUPS.map(([name,key,...nums])=>card(name,
-  `<label>Enabled${f[key.replace("_enabled","_dry")]?" (dry run)":""}<input type="checkbox" data-k="${key}" aria-label="Enable ${name}" ${f[key]?"checked":""}></label>
-  ${nums.map(([k,t])=>num(k,t,f[k],r[k])).join("")}`)).join("") + `</div>`;
+  const f = d.filters, r = d.ranges, m = d.manage;
+  const server = d.punishment !== "off";
+  const on = server || d.channels > 0;
+  const intro = "Buttons act right away. Settings are applied when you press Save changes.";
+  const needsOn = on ? "" : `<p class="note"><b>Anti-Spam is off, so filters do nothing yet.</b> Turn it on in Protection.</p>`;
+
+  const general = card("General", `<label>Punishment (server-wide)<select data-k="punishment">${["off",...PUNISH].map(p=>`<option ${p===d.punishment?"selected":""}>${p}</option>`).join("")}</select></label>
+    ${num("timeout_minutes","Timeout minutes",d.timeout_minutes,[1,40320])}
+    ${num("limit","Messages allowed",d.limit,r.limit)}${num("window","Within seconds",d.window,r.window)}`);
+  const status = `<p class="note">Anti-Spam is <b>${on ? "on" : "off"}</b> on this server${d.channels && !server ? ` (in ${d.channels} channel${d.channels>1?"s":""} only)` : ""}.</p>`;
+  let protection = card("Status", status + (m && m.warnings.length ? `<p class="note">Needs attention:\n${esc(m.warnings.join("\n"))}</p>` : "")) + general;
+  let extra = "";
+  if(m){   // an older bot file has no "manage", then only General and the filters show
+    protection += card("This channel only", `<p class="note">Protect single channels instead of the whole server.</p>
+        ${list(m.channel_setups,"channel_off","channel_id","No channel-only setups.")}
+        ${server ? `<p class="note">To add one, first set the server-wide punishment to off and save.</p>`
+          : `<label>Channel<select id="chSetup">${options(m.setup_channels,"Choose a channel")}</select></label>
+             <label>Punishment<select id="chPunish">${PUNISH.map(p=>`<option>${p}</option>`).join("")}</select></label>
+             <label>Timeout minutes<input type="number" id="chMinutes" value="10080" min="1" max="40320" disabled></label>
+             <div class="row">${btn("channel_on","Turn on for this channel")}</div>`}`)
+      + card("Log channel", `<div class="row"><select id="asLog" aria-label="Anti-Spam log channel"><option value="0">No log channel</option>${m.log_channels.map(c=>`<option value="${c.id}" ${c.id===m.log_channel_id?"selected":""}>${esc(c.name)}</option>`).join("")}</select>${btn("log_set","Set",`data-field="channel_id" data-from="asLog"`)}</div>`);
+  }
+
+  const dryNoLog = m && m.log_channel_id === "0" && GROUPS.some(([,key]) => f[key] && f[key.replace("_enabled","_dry")]);
+  const filters = needsOn
+    + (dryNoLog ? `<p class="note"><b>A filter is in dry run but there is no log channel,</b> so you won't see what it catches.</p>` : "")
+    + (m ? `<div class="row">${btn("dry_all","All in dry run")}${btn("dry_none","All live")}</div>` : "")
+    + GROUPS.map(([name,key,...nums])=>{
+        const dry = key.replace("_enabled","_dry");
+        return card(name, `<label>Enabled<input type="checkbox" data-k="${key}" aria-label="Enable ${name}" ${f[key]?"checked":""}></label>
+          <label>Dry run (only log it)<input type="checkbox" data-k="${dry}" aria-label="Dry run ${name}" ${f[dry]?"checked":""}></label>
+          ${nums.map(([k,t])=>num(k,t,f[k],r[k])).join("")}`);
+      }).join("");
+
+  if(m){
+    const e = m.exemptions[exFilter], s = m.slowmode;
+    const exempt = card("Filter", `<label>Filter<select id="exFilter">${Object.entries(m.exemptions).map(([k,v])=>`<option value="${k}" ${k===exFilter?"selected":""}>${v.label} (${v.channels.length + v.roles.length})</option>`).join("")}</select></label>`)
+      + card("Exempt channels and categories", `${list(e.channels,"exempt_remove","target_id","None.",`data-kind="channel"`)}
+          ${addRow("exChannel","exempt_add","channel_id",m.exempt_channels,"Choose a channel","Add",`data-kind="channel"`)}`)
+      + card("Exempt roles", `${list(e.roles,"exempt_remove","target_id","None.",`data-kind="role"`)}
+          ${addRow("exRole","exempt_add","role_id",m.roles,"Choose a role","Add",`data-kind="role"`)}`);
+    const white = card("Whitelisted roles", `${list(m.white_roles,"white_role_remove","role_id","No whitelisted roles.")}
+          ${addRow("wlRole","white_role_add","role_id",m.roles,"Choose a role","Add")}`)
+      + card("Whitelisted members", `${list(m.white_members,"white_user_remove","member_id","No whitelisted members.")}
+          <div class="row"><input type="text" id="wlSearch" maxlength="100" placeholder="Name or member ID" aria-label="Find a member" value="${esc(found_q)}">${btn("member_search","Find")}</div>
+          ${found.length ? `<div class="chips">${found.map(x=>`<span>${esc(x.name)} ${btn("white_user_add","Add",`data-field="member_id" data-value="${x.id}" aria-label="Add ${esc(x.name)}"`)}</span>`).join("")}</div>` : ""}`);
+    const sn = (k,t) => `<label>${t}<input type="number" data-s="${k}" value="${s.values[k]}" min="${s.ranges[k][0]}" max="${s.ranges[k][1]}"></label>`;
+    const slow = card("Status", `<p class="note">Auto-slowmode is <b>${s.enabled ? "on" : "off"}</b>. It works even when Anti-Spam is off.</p>
+          ${s.can_manage ? "" : `<p class="note">I need the Manage Channels permission to change slowmode.</p>`}
+          <div class="row">${s.enabled ? btn("slow_off","Turn Auto-slowmode off") : btn("slow_on","Turn Auto-slowmode on")}</div>`)
+      + card("Settings", `${sn("trigger_messages","Messages that count as a flood")}${sn("trigger_seconds","Within seconds")}${sn("slowmode_seconds","Slowmode (seconds)")}${sn("calm_seconds","Calm before it ends (seconds)")}`)
+      + card("Exempt channels and categories", `${list(s.exempt,"slow_exempt_remove","channel_id","None.")}
+          ${addRow("slowChannel","slow_exempt_add","channel_id",m.slow_channels,"Choose a channel","Add")}`)
+      + card("Slowmode on now", `<p class="note">${s.active.length ? esc(s.active.map(a=>`${a.name}: ${a.text}`).join("\n")) : "None."}</p><div class="row">${btn("reload","Refresh")}</div>`);
+    extra = panel("exempt", "Each filter can ignore its own channels and roles. The spam limit still applies there.", exempt)
+      + panel("whitelist", "Whitelisted members and roles are never punished for spamming. Administrators are always skipped.", white)
+      + panel("slowmode", "Turns on slowmode by itself in a flooded channel, and off again when it calms down. " + intro, slow);
+  }
+  $("form").innerHTML = panel("antispam", intro, protection)
+    + panel("filters", "Filters delete and punish only where Anti-Spam is on. " + intro, filters) + extra;
+
   const punish = $("form").querySelector('[data-k="punishment"]');
   const minutes = $("form").querySelector('[data-k="timeout_minutes"]');
   const syncMinutes = () => { minutes.disabled = punish.value !== "timeout"; };
   punish.onchange = syncMinutes; syncMinutes();
-  loaded = values(); $("save").hidden = false; $("menu").hidden = false;
+  if($("chPunish")) $("chPunish").onchange = () => { $("chMinutes").disabled = $("chPunish").value !== "timeout"; };
+  if($("exFilter")) $("exFilter").onchange = () => { exFilter = $("exFilter").value; redraw(d); };
+  loaded = values(); slowLoaded = slowValues(); $("save").hidden = false; $("menu").hidden = false;
   dot("antispam", on); show(current);
 }
+
+// Draw again, keeping settings that were edited but not saved yet. skip names the ones a button just changed.
+function redraw(d, skip = () => false){
+  const changed = (now, before) => Object.entries(now).filter(([k,v]) => v !== before[k] && !skip(k));
+  const edits = [["data-k", changed(values(), loaded)], ["data-s", changed(slowValues(), slowLoaded)]];
+  draw(d);
+  for(const [attr, unsaved] of edits) for(const [k,v] of unsaved){
+    const e = document.querySelector(`[${attr}="${k}"]`);
+    if(!e) continue;
+    if(e.type === "checkbox") e.checked = !!v; else e.value = v ?? "";
+  }
+  const p = document.querySelector('[data-k="punishment"]');
+  if(p) p.onchange();
+}
+
+let slowLoaded = {};
+const slowValues = () => Object.fromEntries([...document.querySelectorAll("[data-s]")].map(e =>
+  [e.dataset.s, e.value === "" ? null : Number(e.value)]));
+
+$("form").addEventListener("keydown", e => {
+  if(e.key === "Enter" && e.target.id === "wlSearch"){ e.preventDefault(); $("form").querySelector('[data-act="member_search"]').click(); }
+});
+$("form").addEventListener("click", async e => {
+  const b = e.target.closest("[data-act]");
+  if(!b || working) return;
+  const id = $("guild").value, path = `/api/dash/antispam/${id}`;
+  const act = b.dataset.act, body = {action:act};
+  if(b.dataset.field) body[b.dataset.field] = b.dataset.from ? $(b.dataset.from).value : b.dataset.value;
+  if(act.startsWith("exempt_")){ body.filter = exFilter; body.kind = b.dataset.kind; }
+  if(act === "channel_on"){
+    body.channel_id = $("chSetup").value; body.punishment = $("chPunish").value;
+    if(body.punishment === "timeout") body.timeout_minutes = $("chMinutes").value === "" ? null : Number($("chMinutes").value);
+  }
+  if(act === "member_search") body.query = $("wlSearch").value;
+  if(b.dataset.from && act !== "log_set" && $(b.dataset.from).value === "" || act === "channel_on" && !body.channel_id){
+    $("msg").textContent = "Pick something from the list first."; scrollTo(0,0); return;
+  }
+
+  working = true; $("guild").disabled = true; $("msg").textContent = "Working…";
+  let top = true;
+  try{
+    if(act === "channel_off" && !await ask(`Turn Anti-Spam off in ${b.dataset.name}?`)){ $("msg").textContent = "Nothing was changed."; return; }
+    if(act === "reload"){ redraw(await api(path)); $("msg").textContent = ""; top = false; return; }
+    const r = await api(path + "/action", body);
+    if(act === "member_search"){
+      found = r.found; found_q = body.query;
+      redraw(await api(path)); top = !found.length;
+    }else{
+      if(act === "white_user_add"){ found = []; found_q = ""; }
+      redraw(r.state, act.startsWith("dry_") ? k => k.endsWith("_dry") : undefined);
+    }
+    $("msg").textContent = r.message;
+  }catch(err){
+    $("msg").textContent = err instanceof TypeError ? "Can't reach the bot right now." : err.message;
+  }finally{
+    working = false; $("guild").disabled = false;
+    if(top) scrollTo(0,0);
+  }
+});
 const values = () => Object.fromEntries([...document.querySelectorAll("[data-k]")].map(e =>
   [e.dataset.k, e.type==="checkbox" ? +e.checked : e.type==="number" ? (e.value === "" ? null : Number(e.value)) : e.value]));
 
 async function load(){
   const id = $("guild").value;
   $("form").innerHTML = ""; $("captchaForm").innerHTML = ""; $("linkForm").innerHTML = ""; $("save").hidden = true; $("msg").textContent = "Loading…";
+  exFilter = "mentions"; found = []; found_q = "";
   dot("antispam", false); dot("captcha", false);
   const errors = [];
   // Loaded separately, so a problem with one page doesn't hide the other.
@@ -891,6 +1017,8 @@ $("save").onclick = async () => {
     if(k==="timeout_minutes" && now.punishment!=="timeout") continue;
     if(["punishment","timeout_minutes","limit","window"].includes(k)) body[k]=v; else body.filters[k]=v;
   }
+  const slow = Object.fromEntries(Object.entries(slowValues()).filter(([k,v]) => v!==slowLoaded[k]));
+  if(Object.keys(slow).length) body.slowmode = slow;
   if(body.punishment==="timeout" || ("timeout_minutes" in body && now.punishment==="timeout")){ body.punishment=now.punishment; body.timeout_minutes=now.timeout_minutes; }
   if(Object.keys(body).length > 1 || Object.keys(body.filters).length) jobs.push(["antispam",body,draw,"Anti-Spam"]);
 
@@ -914,6 +1042,9 @@ $("save").onclick = async () => {
   }
 
   if(!jobs.length){ $("msg").textContent = "No changes to save."; scrollTo(0,0); return; }
+  if(body.punishment === "off" && !await ask("Turn server-wide Anti-Spam off? Spammers will no longer be punished.")){
+    $("msg").textContent = "Nothing was saved."; scrollTo(0,0); return;
+  }
 
   working = true; $("save").disabled = true; $("guild").disabled = true;
   for(const [part,data,render,name] of jobs){
