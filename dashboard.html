@@ -278,6 +278,21 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
 #dash button{font:600 .9375rem inherit;font-family:inherit;border:0;border-radius:4px;padding:12px 20px;cursor:pointer;background:var(--brand,var(--ok));color:#fff}
 :root[data-theme=classic] #dash #login,:root[data-theme=classic] #dash #save{color:#08130D}
 #dash #save{position:sticky;bottom:12px;width:100%;box-shadow:0 4px 14px #0006}
+#dash .card h3{font-size:1.1rem;margin:12px 0}
+#dash .note{color:var(--muted);margin:10px 0;white-space:pre-line}
+#dash .row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}
+#dash .row select,#dash .row input[type=text]{flex:1 1 12rem;min-width:0;max-width:none;text-transform:none}
+#dash input[type=text]{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px 10px}
+#dash button.small{font-size:.875rem;padding:8px 14px}
+#dash .chips{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+#dash .chips span{display:flex;justify-content:space-between;align-items:center;gap:8px;overflow-wrap:anywhere}
+#dash .scroll{overflow-x:auto;margin:12px 0}
+#dash table{width:100%;border-collapse:collapse;font-size:.875rem}
+#dash th,#dash td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+#dash th:first-child{text-align:left}
+#dash dialog{max-width:min(34rem,92vw);max-height:85vh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:16px}
+#dash dialog::backdrop{background:rgba(0,0,0,.6)}
+#dash #askText{white-space:pre-line;margin:0}
 #dash #msg:empty{display:none}#dash #msg{background:var(--panel);border-left:3px solid var(--brand,var(--ok));padding:10px 14px;margin:0 0 16px}
 @media (max-width:700px){
   #dash.authed,html[data-theme=discord] #dash.authed{grid-template-columns:1fr;align-content:start;background:none;min-height:70vh}
@@ -342,22 +357,20 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
   <label class="server">Server <select id="guild"></select></label>
   <div id="menu" hidden>
     <div class="rule"></div>
-    <button type="button" class="quick" data-panel="general">General</button>
+    <button type="button" class="quick item" data-panel="antispam"><span>Anti-Spam</span><span class="state" aria-hidden="true"></span></button>
     <button type="button" class="quick item" data-panel="captcha"><span>CAPTCHA</span><span class="state" aria-hidden="true"></span></button>
-    <div class="rule"></div>
-    <button type="button" class="group-btn" id="groupBtn" aria-expanded="true" aria-controls="filterList"><span id="groupLabel">Filters</span><svg class="caret" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 7 4 16h16z"/></svg></button>
-    <div class="group-list" id="filterList"></div>
   </div>
   <div class="rule"></div>
   <button type="button" id="logout">Log out</button>
 </aside>
 <div class="content">
-  <div id="intro"><h1>Dashboard</h1><p class="lead">Choose a server and set up its spam protection.</p></div>
+  <div id="intro"><h1>Dashboard</h1><p class="lead">Choose a server and set up its Antispam protection features.</p></div>
   <p id="msg" role="status"></p>
   <button id="login">Login with Discord</button>
   <div id="form"></div>
   <div id="captchaForm"></div>
   <button id="save" hidden>Save changes</button>
+  <dialog id="ask"><p id="askText"></p><div class="row"><button type="button" id="askYes" class="small">Continue</button><button type="button" id="askNo" class="small">Cancel</button></div></dialog>
 </div>
 </main>
 <footer>
@@ -581,47 +594,34 @@ const GROUPS = [["Mass mentions","mention_enabled",["mention_limit","Most mentio
  ["Attachment spam","attach_enabled",["attach_files","Files per message"],["attach_burst","Messages with files"],["attach_seconds","Within seconds"]],
  ["Sticker spam","sticker_enabled",["sticker_burst","Most stickers"],["sticker_seconds","Within seconds"]]];
 
-// Each entry becomes one menu item on the left and one panel on the right.
-let current = "general";
+// Each menu item on the left shows one panel on the right.
+let current = "antispam";
 const narrow = matchMedia("(max-width:700px)");
-function openList(open){
-  $("filterList").hidden = !open;
-  $("groupBtn").setAttribute("aria-expanded", String(open));
-}
 function show(id){
   const panels = [...document.querySelectorAll(".panel")];
   // If one part failed to load, show the first one that did.
   if(panels.length && !panels.some(p => p.dataset.id === id)) id = panels[0].dataset.id;
   current = id;
-  document.querySelectorAll(".panel").forEach(p => p.hidden = p.dataset.id !== id);
+  panels.forEach(p => p.hidden = p.dataset.id !== id);
   document.querySelectorAll("[data-panel]").forEach(b => {
     const on = b.dataset.panel === id;
     b.classList.toggle("active", on);
     on ? b.setAttribute("aria-current","true") : b.removeAttribute("aria-current");
   });
-  const g = GROUPS.find(x => x[1] === id);
-  $("groupLabel").textContent = narrow.matches && g ? "Filters: " + g[0] : "Filters";
 }
-// The dot beside a filter follows its switch, including changes not saved yet.
-function dots(){
-  document.querySelectorAll("#filterList .item").forEach(b => {
-    const box = document.querySelector(`input[data-k="${b.dataset.panel}"]`);
-    const on = !!(box && box.checked);
-    b.classList.toggle("on", on);
-    b.title = on ? "On" : "Off";
-  });
+function dot(id, on){
+  const b = document.querySelector(`[data-panel="${id}"]`);
+  b.classList.toggle("on", on);
+  b.title = on ? "On" : "Off";
 }
 $("app").addEventListener("click", e => {
   const b = e.target.closest("[data-panel]");
   if(!b) return;
   show(b.dataset.panel);
-  if(narrow.matches){ openList(false); scrollTo(0,0); }
+  if(narrow.matches) scrollTo(0,0);
 });
-$("groupBtn").onclick = () => openList($("filterList").hidden);
-document.addEventListener("click", e => { if(narrow.matches && !e.target.closest("#menu")) openList(false); });
-document.addEventListener("keydown", e => { if(e.key === "Escape" && narrow.matches) openList(false); });
-narrow.addEventListener?.("change", () => { openList(!narrow.matches); show(current); });
-$("form").addEventListener("change", dots);
+const card = (title, body) => `<section class="card"><h3>${title}</h3>${body}</section>`;
+const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 // --- CAPTCHA ---
 let capLoaded = {}, capEnabled = false;
@@ -630,46 +630,132 @@ const capValues = () => Object.fromEntries([...document.querySelectorAll("[data-
 const NAMES = {cooldown:"Lock out for a while", timeout:"Timeout", kick:"Kick", ban:"Ban",
   image:"Image (type the code)", math:"Math problem", shape:"Pick the shape", odd:"Odd one out", random:"Random",
   easy:"Easy", normal:"Normal", hard:"Hard"};
-function capDot(){
-  const b = document.querySelector('[data-panel="captcha"]');
-  b.classList.toggle("on", capEnabled);
-  b.title = capEnabled ? "On" : "Off";
+// --- CAPTCHA tools: these act straight away, the settings below wait for "Save changes" ---
+const options = (list, first) => `<option value="">${first}</option>` + list.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+const btn = (act, text, extra="") => `<button type="button" class="small" data-act="${act}" ${extra}>${text}</button>`;
+const chips = (list, act, none) => list.length
+  ? `<div class="chips">${list.map(x => `<span>${esc(x.name)} ${btn(act,"Remove",`data-role="${x.id}" aria-label="Remove ${esc(x.name)}"`)}</span>`).join("")}</div>`
+  : `<p class="note">${none}</p>`;
+
+function captchaTools(d){
+  const m = d.manage;
+  if(!m) return {top:"", bottom:""};   // older bot file
+  const rename = (id, act, title, value) => `<label class="stack">${title}<span class="row"><input type="text" id="${id}" maxlength="100" value="${esc(value)}">${btn(act,"Rename",`data-input="${id}"`)}</span></label>`;
+  const pickRow = (id, act, list, first, text) => `<div class="row"><select id="${id}" aria-label="${first}">${options(list, first)}</select>${btn(act,text,`data-select="${id}"`)}</div>`;
+  const top = card("Status", `<p class="note">CAPTCHA is <b>${d.enabled ? "on" : "off"}</b> on this server.</p>
+      <div class="row">${d.enabled ? btn("disable_plan","Turn CAPTCHA off") : btn("enable","Turn CAPTCHA on")}</div>
+      ${rename("chName","rename_channel","CAPTCHA channel name",m.channel_name)}${rename("roleName","rename_role","Unverified role name",m.role_name)}`)
+    + card("Verified roles", `${chips(m.verified,"remove_role","No verified role. This is optional.")}
+      ${pickRow("addRole","add_role",m.roles,"Choose a role to add","Add")}
+      ${m.verified.length ? `<div class="row">${btn("clear_roles","Clear all roles")}</div>` : ""}`)
+    + card("Log channel", `<div class="row"><select id="logChannel" aria-label="Log channel"><option value="0">No log channel</option>${m.channels.map(c=>`<option value="${c.id}" ${c.id===m.log_channel_id?"selected":""}>#${esc(c.name)}</option>`).join("")}</select>${btn("log_channel","Set",`data-select="logChannel"`)}</div>`);
+  const state = m.lockdown.state;
+  const lockLabel = {off:"Switch to Mode 2", applying:"Cancel and go back to Mode 1", on:"Switch back to Mode 1", restoring:"Retry switching back"}[state];
+  const bottom = card("Verify existing members", `<p class="note">${esc(m.bulk.text || "Give the verified roles to members who were here before CAPTCHA.")}</p>
+      <div class="row">${m.bulk.running ? btn("bulk_stop","Stop verifying") : btn("bulk_plan","Verify existing members")}${btn("reload","Refresh")}</div>`)
+    + card("Lockdown (Mode 2)", `<p class="note">${esc(m.lockdown.text)}</p>
+      <div class="row">${btn("lockdown_plan",lockLabel)}${btn("reload","Refresh")}</div>
+      <p class="note">Roles that keep access in Mode 2:</p>${chips(m.trusted,"trust_remove","None chosen.")}
+      ${pickRow("trustRole","trust_add",m.all_roles,"Choose a role","Add")}`)
+    + card("Statistics", `<div class="scroll"><table><tr><th></th><th>Started</th><th>Verified</th><th>By hand</th><th>Correct</th><th>Wrong</th><th>Expired</th></tr>${m.stats.map(r=>`<tr><th>${r.name}</th>${["started","verified","manual","correct","wrong","expired"].map(k=>`<td>${Number(r[k])}</td>`).join("")}</tr>`).join("")}</table></div>`);
+  return {top, bottom};
 }
+
 function drawCaptcha(d){
-  const s = d.settings;
+  const s = d.settings, tools = captchaTools(d);
   const number = (k,t) => `<label>${t}<input type="number" data-c="${k}" value="${s[k]}" min="${d.ranges[k][0]}" max="${d.ranges[k][1]}"></label>`;
   const pick = (k,t) => `<label>${t}<select data-c="${k}">${d.choices[k].map(v => `<option value="${v}" ${v===s[k]?"selected":""}>${NAMES[v] || v}</option>`).join("")}</select></label>`;
   const toggle = (k,t) => `<label>${t}<input type="checkbox" data-c="${k}" ${s[k]?"checked":""}></label>`;
   const text = (k,t) => `<label class="stack">${t}<textarea data-c="${k}" maxlength="${d.message_max}" placeholder="Leave empty for the default. You can use {user} and {server}."></textarea></label>`;
   $("captchaForm").innerHTML = `<div class="panel" data-id="captcha" hidden><h2>CAPTCHA</h2>
-  <p>CAPTCHA is <b>${d.enabled ? "on" : "off"}</b> on this server. Turn it on or off, and pick roles and modes, in /configure.</p>
-  <section class="card">${pick("challenge_type","Challenge")}${pick("difficulty","Difficulty")}${number("code_length","Code length")}${number("expiry_minutes","Challenge valid (minutes)")}${toggle("audio_option","Audio option")}${toggle("raid_mode_hard","Harder during raids")}</section>
-  <section class="card">${number("max_attempts","Wrong answers allowed (0 = no limit)")}${pick("fail_action","On too many fails")}${number("lockout_minutes","Lockout (minutes)")}${number("min_solve_seconds","Minimum solve seconds (0 = off)")}${number("kick_after_minutes","Kick unverified after minutes (0 = off)")}${number("new_account_days","Harder for accounts younger than (days)")}${toggle("reminder_dm","Reminder DM")}</section>
-  <section class="card">${text("success_message","Message after verifying")}${text("welcome_message","Welcome message in the CAPTCHA channel")}</section></div>`;
+  <p>Buttons act right away. Settings are applied when you press Save changes. Link mode is set up in /configure.</p>
+  ${tools.top}
+  ${card("Challenge", `${pick("challenge_type","Challenge")}${pick("difficulty","Difficulty")}${number("code_length","Code length")}${number("expiry_minutes","Challenge valid (minutes)")}${toggle("audio_option","Audio option")}${toggle("raid_mode_hard","Harder during raids")}`)}
+  ${card("Protection", `${number("max_attempts","Wrong answers allowed (0 = no limit)")}${pick("fail_action","On too many fails")}${number("lockout_minutes","Lockout (minutes)")}${number("min_solve_seconds","Minimum solve seconds (0 = off)")}${number("kick_after_minutes","Kick unverified after minutes (0 = off)")}${number("new_account_days","Harder for accounts younger than (days)")}${toggle("reminder_dm","Reminder DM")}`)}
+  ${card("Messages", `${text("success_message","Message after verifying")}${text("welcome_message","Welcome message in the CAPTCHA channel")}`)}
+  ${tools.bottom}</div>`;
   // Set as a value, never as HTML, because admins type these.
   for(const k of ["success_message","welcome_message"]) document.querySelector(`[data-c="${k}"]`).value = s[k];
   capEnabled = d.enabled; capLoaded = capValues();
   $("save").hidden = false; $("menu").hidden = false;
-  capDot(); show(current);
+  dot("captcha", capEnabled); show(current);
 }
-openList(!narrow.matches);
+
+// Redraw after a tool ran, keeping settings that were edited but not saved yet.
+function redrawCaptcha(d){
+  const unsaved = Object.entries(capValues()).filter(([k,v]) => v !== capLoaded[k]);
+  drawCaptcha(d);
+  for(const [k,v] of unsaved){
+    const e = document.querySelector(`[data-c="${k}"]`);
+    if(e.type === "checkbox") e.checked = !!v; else e.value = v ?? "";
+  }
+}
+
+function ask(text){
+  return new Promise(done => {
+    const box = $("ask");
+    $("askText").textContent = text;
+    const close = answer => { box.close(); done(answer); };
+    $("askYes").onclick = () => close(true);
+    $("askNo").onclick = () => close(false);
+    box.oncancel = () => done(false);
+    box.showModal();
+  });
+}
+
+let working = false;
+$("captchaForm").addEventListener("click", async e => {
+  const b = e.target.closest("[data-act]");
+  if(!b || working) return;
+  const id = $("guild").value, path = `/api/dash/captcha/${id}`;
+  const body = {action:b.dataset.act};
+  if(b.dataset.role) body.role_id = b.dataset.role;
+  if(b.dataset.input) body.name = $(b.dataset.input).value;
+  if(b.dataset.select) body[body.action === "log_channel" ? "channel_id" : "role_id"] = $(b.dataset.select).value;
+  if(body.role_id === ""){ $("msg").textContent = "Pick a role first."; scrollTo(0,0); return; }
+
+  working = true; $("guild").disabled = true; $("msg").textContent = "Working…";
+  try{
+    let text = "", state;
+    if(body.action === "reload"){ state = await api(path); }
+    else{
+      if(body.action === "clear_roles"){
+        if(!await ask("Remove all verified roles?")){ $("msg").textContent = ""; return; }
+        body.confirm = true;
+      }
+      let r = await api(path + "/action", body);
+      if(r.ask){
+        if(!await ask(r.ask)){ $("msg").textContent = "Nothing was changed."; return; }
+        r = await api(path + "/action", {action:r.then, confirm:true});
+      }
+      text = r.message; state = r.state;
+    }
+    redrawCaptcha(state);
+    $("msg").textContent = text;
+  }catch(err){
+    $("msg").textContent = err instanceof TypeError ? "Can't reach the bot right now." : err.message;
+  }finally{
+    working = false; $("guild").disabled = false;
+  }
+  scrollTo(0,0);
+});
 
 // Only values the person changed are sent, so changes made in /configure meanwhile are not overwritten.
 const num = (k,text,v,r) => `<label>${text}<input type="number" data-k="${k}" value="${v}" min="${r[0]}" max="${r[1]}"></label>`;
 function draw(d){
   const f = d.filters, r = d.ranges;
-  const panel = (id,title,text,body) => `<div class="panel" data-id="${id}" hidden><h2>${title}</h2><p>${text}</p><section class="card">${body}</section></div>`;
-  $("form").innerHTML = panel("general","General","The punishment and the message rate limit for this server.",
-  `<label>Punishment (server-wide)<select data-k="punishment">${["off","delete","warn","timeout","kick","ban"].map(p=>`<option ${p===d.punishment?"selected":""}>${p}</option>`).join("")}</select></label>
+  const on = d.punishment !== "off" || d.channels > 0;
+  $("form").innerHTML = `<div class="panel" data-id="antispam" hidden><h2>Anti-Spam</h2>
+  <p>Anti-Spam is <b>${on ? "on" : "off"}</b> on this server. Changes are applied when you press Save changes.</p>`
+  + card("General", `<label>Punishment (server-wide)<select data-k="punishment">${["off","delete","warn","timeout","kick","ban"].map(p=>`<option ${p===d.punishment?"selected":""}>${p}</option>`).join("")}</select></label>
   ${num("timeout_minutes","Timeout minutes",d.timeout_minutes,[1,40320])}
   ${num("limit","Messages allowed",d.limit,r.limit)}${num("window","Within seconds",d.window,r.window)}
-  ${d.channels?`<p>${d.channels} channel-only setup(s) are on. Manage them in /configure.</p>`:""}`)
-  + GROUPS.map(([name,on,...nums])=>panel(on,name,"Turn this filter on or off and set its limits.",
-  `<label><b>Enabled${f[on.replace("_enabled","_dry")]?" (dry run)":""}</b><input type="checkbox" data-k="${on}" aria-label="Enable ${name}" ${f[on]?"checked":""}></label>
-  ${nums.map(([k,t])=>num(k,t,f[k],r[k])).join("")}`)).join("");
-  $("filterList").innerHTML = GROUPS.map(([name,on])=>`<button type="button" class="item" data-panel="${on}"><span>${name}</span><span class="state" aria-hidden="true"></span></button>`).join("");
+  ${d.channels?`<p class="note">${d.channels} channel-only setup(s) are on. Manage them in /configure.</p>`:""}`)
+  + GROUPS.map(([name,key,...nums])=>card(name,
+  `<label>Enabled${f[key.replace("_enabled","_dry")]?" (dry run)":""}<input type="checkbox" data-k="${key}" aria-label="Enable ${name}" ${f[key]?"checked":""}></label>
+  ${nums.map(([k,t])=>num(k,t,f[k],r[k])).join("")}`)).join("") + `</div>`;
   loaded = values(); $("save").hidden = false; $("menu").hidden = false;
-  dots(); capDot(); show(current);
+  dot("antispam", on); show(current);
 }
 const values = () => Object.fromEntries([...document.querySelectorAll("[data-k]")].map(e =>
   [e.dataset.k, e.type==="checkbox" ? +e.checked : e.type==="number" ? Number(e.value) : e.value]));
