@@ -278,6 +278,9 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
 #dash button{font:600 .9375rem inherit;font-family:inherit;border:0;border-radius:4px;padding:12px 20px;cursor:pointer;background:var(--brand,var(--ok));color:#fff}
 :root[data-theme=classic] #dash #login,:root[data-theme=classic] #dash #save{color:#08130D}
 #dash #save{position:sticky;bottom:12px;width:100%;box-shadow:0 4px 14px #0006}
+#dash .tabs{display:flex;gap:8px;margin:12px 0 0;border-bottom:1px solid var(--line)}
+#dash .tabs button{background:transparent;color:var(--muted);border-radius:0;border-bottom:3px solid transparent;padding:8px 12px;font-size:.9375rem}
+#dash .tabs button[aria-current]{color:var(--text);border-bottom-color:var(--brand,var(--ok))}
 #dash .card h3{font-size:1.1rem;margin:12px 0}
 #dash .note{color:var(--muted);margin:10px 0;white-space:pre-line}
 #dash .row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}
@@ -359,7 +362,6 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
     <div class="rule"></div>
     <button type="button" class="quick item" data-panel="antispam"><span>Anti-Spam</span><span class="state" aria-hidden="true"></span></button>
     <button type="button" class="quick item" data-panel="captcha"><span>CAPTCHA</span><span class="state" aria-hidden="true"></span></button>
-    <button type="button" class="quick item" data-panel="link"><span>Link mode</span><span class="state" aria-hidden="true"></span></button>
   </div>
   <div class="rule"></div>
   <button type="button" id="logout">Log out</button>
@@ -579,7 +581,13 @@ async function api(path, body){
     headers:{Authorization:"Bearer "+token, "Content-Type":"application/json"},
     body:body && JSON.stringify(body)});
   const data = await r.json().catch(() => ({error:"This part of the dashboard isn't available on the bot yet."}));
-  if(r.status===401) sessionStorage.removeItem("token");
+  if(r.status===401){
+    sessionStorage.removeItem("token");
+    $("app").hidden = true; $("save").hidden = true; $("dash").classList.remove("authed");
+    $("form").innerHTML = ""; $("captchaForm").innerHTML = ""; $("linkForm").innerHTML = "";
+    $("intro").hidden = false; $("login").hidden = false;
+    $("msg").textContent = data.error;
+  }
   if(!r.ok) throw new Error(data.error);
   return data;
 }
@@ -605,17 +613,25 @@ function show(id){
   if(panels.length && !panels.some(p => p.dataset.id === id)) id = panels[0].dataset.id;
   current = id;
   panels.forEach(p => p.hidden = p.dataset.id !== id);
-  document.querySelectorAll("[data-panel]").forEach(b => {
-    const on = b.dataset.panel === id;
+  const menuId = id === "link" ? "captcha" : id;   // Link mode is a tab of CAPTCHA
+  document.querySelectorAll("#menu [data-panel]").forEach(b => {
+    const on = b.dataset.panel === menuId;
     b.classList.toggle("active", on);
     on ? b.setAttribute("aria-current","true") : b.removeAttribute("aria-current");
   });
 }
 function dot(id, on){
-  const b = document.querySelector(`[data-panel="${id}"]`);
+  const b = document.querySelector(`#menu [data-panel="${id}"]`);
+  if(!b) return;
   b.classList.toggle("on", on);
   b.title = on ? "On" : "Off";
 }
+const tabs = active => `<div class="tabs">${[["captcha","Verification"],["link","Link mode"]].map(([id,name]) =>
+  `<button type="button" data-tab="${id}" ${id===active?'aria-current="true"':""}>${name}</button>`).join("")}</div>`;
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-tab]");
+  if(b){ show(b.dataset.tab); scrollTo(0,0); }
+});
 $("app").addEventListener("click", e => {
   const b = e.target.closest("[data-panel]");
   if(!b) return;
@@ -669,7 +685,7 @@ function drawCaptcha(d){
   const pick = (k,t) => `<label>${t}<select data-c="${k}">${d.choices[k].map(v => `<option value="${v}" ${v===s[k]?"selected":""}>${NAMES[v] || v}</option>`).join("")}</select></label>`;
   const toggle = (k,t) => `<label>${t}<input type="checkbox" data-c="${k}" ${s[k]?"checked":""}></label>`;
   const text = (k,t) => `<label class="stack">${t}<textarea data-c="${k}" maxlength="${d.message_max}" placeholder="Leave empty for the default. You can use {user} and {server}."></textarea></label>`;
-  $("captchaForm").innerHTML = `<div class="panel" data-id="captcha" hidden><h2>CAPTCHA</h2>
+  $("captchaForm").innerHTML = `<div class="panel" data-id="captcha" hidden><h2>CAPTCHA</h2>${tabs("captcha")}
   <p>Buttons act right away. Settings are applied when you press Save changes.</p>
   ${tools.top}
   ${card("Challenge", `${pick("challenge_type","Challenge")}${pick("difficulty","Difficulty")}${number("code_length","Code length")}${number("expiry_minutes","Challenge valid (minutes)")}${toggle("audio_option","Audio option")}${toggle("raid_mode_hard","Harder during raids")}`)}
@@ -733,6 +749,7 @@ $("captchaForm").addEventListener("click", async e => {
       text = r.message; state = r.state;
     }
     redrawCaptcha(state);
+    if(document.querySelector('[data-id="link"]')) try{ redrawLink(await api(`/api/dash/link/${id}`)); }catch(_){}
     $("msg").textContent = text;
   }catch(err){
     $("msg").textContent = err instanceof TypeError ? "Can't reach the bot right now." : err.message;
@@ -753,7 +770,7 @@ function drawLink(d){
   const pick = (k,t) => `<label>${t}<select data-l="${k}" ${off(k)}>${d.choices[k].map(([v,n]) => `<option value="${v}" ${v===s[k]?"selected":""}>${n}</option>`).join("")}</select></label>`;
   const toggle = (k,t) => `<label>${t}<input type="checkbox" data-l="${k}" ${s[k]?"checked":""} ${off(k)}></label>`;
   const channels = `<option value="0">CAPTCHA log channel</option>` + d.channels.map(c => `<option value="${c.id}">#${esc(c.name)}</option>`).join("");
-  $("linkForm").innerHTML = `<div class="panel" data-id="link" hidden><h2>Link mode</h2>
+  $("linkForm").innerHTML = `<div class="panel" data-id="link" hidden><h2>CAPTCHA</h2>${tabs("link")}
   <p>New members verify on a private web page instead of an image CAPTCHA. Buttons act right away. Settings are applied when you press Save changes.</p>`
   + card("Status", `<p class="note">Link mode is <b>${d.enabled ? "on" : "off"}</b> on this server.</p>
       <div class="row">${d.enabled ? btn("disable","Turn Link mode off") : btn("enable","Turn Link mode on")}</div>
@@ -782,7 +799,7 @@ function drawLink(d){
   if(where.selectedIndex < 0) where.value = "0";
   linkLoaded = linkValues();
   $("save").hidden = false; $("menu").hidden = false;
-  dot("link", d.enabled); show(current);
+  show(current);
 }
 
 // Redraw after a button, keeping settings that were edited but not saved yet.
@@ -840,15 +857,20 @@ function draw(d){
   + GROUPS.map(([name,key,...nums])=>card(name,
   `<label>Enabled${f[key.replace("_enabled","_dry")]?" (dry run)":""}<input type="checkbox" data-k="${key}" aria-label="Enable ${name}" ${f[key]?"checked":""}></label>
   ${nums.map(([k,t])=>num(k,t,f[k],r[k])).join("")}`)).join("") + `</div>`;
+  const punish = $("form").querySelector('[data-k="punishment"]');
+  const minutes = $("form").querySelector('[data-k="timeout_minutes"]');
+  const syncMinutes = () => { minutes.disabled = punish.value !== "timeout"; };
+  punish.onchange = syncMinutes; syncMinutes();
   loaded = values(); $("save").hidden = false; $("menu").hidden = false;
   dot("antispam", on); show(current);
 }
 const values = () => Object.fromEntries([...document.querySelectorAll("[data-k]")].map(e =>
-  [e.dataset.k, e.type==="checkbox" ? +e.checked : e.type==="number" ? Number(e.value) : e.value]));
+  [e.dataset.k, e.type==="checkbox" ? +e.checked : e.type==="number" ? (e.value === "" ? null : Number(e.value)) : e.value]));
 
 async function load(){
   const id = $("guild").value;
   $("form").innerHTML = ""; $("captchaForm").innerHTML = ""; $("linkForm").innerHTML = ""; $("save").hidden = true; $("msg").textContent = "Loading…";
+  dot("antispam", false); dot("captcha", false);
   const errors = [];
   // Loaded separately, so a problem with one page doesn't hide the other.
   await Promise.all([["antispam",draw,"Anti-Spam"],["captcha",drawCaptcha,"CAPTCHA"],["link",drawLink,"Link mode"]].map(async ([part,render,name]) => {
@@ -856,23 +878,26 @@ async function load(){
       if(id===$("guild").value) render(d);
     }catch(e){ errors.push(e instanceof TypeError ? `${name}: can't reach the bot right now.` : `${name}: ${e.message}`); }
   }));
-  if(id===$("guild").value) $("msg").textContent = errors.join(" ");
+  // An expired login already shows its own single message.
+  if(id===$("guild").value && sessionStorage.getItem("token")) $("msg").textContent = errors.join(" ");
 }
 $("guild").onchange = load;
 $("save").onclick = async () => {
+  if(working) return;
   const id = $("guild").value, jobs = [], errors = [], notes = [];
   const body = {filters:{}}, now = values();
   for(const [k,v] of Object.entries(now)) if(v!==loaded[k]){
+    if(k==="timeout_minutes" && now.punishment!=="timeout") continue;
     if(["punishment","timeout_minutes","limit","window"].includes(k)) body[k]=v; else body.filters[k]=v;
   }
-  if("timeout_minutes" in body || body.punishment==="timeout"){ body.punishment=now.punishment; body.timeout_minutes=now.timeout_minutes; }
+  if(body.punishment==="timeout" || ("timeout_minutes" in body && now.punishment==="timeout")){ body.punishment=now.punishment; body.timeout_minutes=now.timeout_minutes; }
   if(Object.keys(body).length > 1 || Object.keys(body.filters).length) jobs.push(["antispam",body,draw,"Anti-Spam"]);
 
   const changed = Object.fromEntries(Object.entries(capValues()).filter(([k,v]) => v!==capLoaded[k]));
   if(Object.keys(changed).length){
     const cap = {settings:changed};
     if(changed.fail_action === "ban"){
-      if(!confirm("Ban members who use up their wrong answers? A ban is permanent, and someone can fail by honest mistake.")) return;
+      if(!confirm("Ban members who use up their wrong answers? A ban is permanent, and someone can fail by honest mistake.")){ $("msg").textContent = "Nothing was saved."; scrollTo(0,0); return; }
       cap.confirm_ban = true;
     }
     jobs.push(["captcha",cap,drawCaptcha,"CAPTCHA"]);
@@ -881,7 +906,7 @@ $("save").onclick = async () => {
   if(Object.keys(linkChanged).length){
     const link = {settings:linkChanged};
     if(linkChanged.evader_action === "off"){
-      if(!await ask("Turn ban evader matching off? The stored fingerprints of banned members are deleted.")) return;
+      if(!await ask("Turn ban evader matching off? The stored fingerprints of banned members are deleted.")){ $("msg").textContent = "Nothing was saved."; scrollTo(0,0); return; }
       link.confirm_evader_off = true;
     }
     jobs.push(["link",link,drawLink,"Link mode"]);
@@ -889,7 +914,7 @@ $("save").onclick = async () => {
 
   if(!jobs.length){ $("msg").textContent = "No changes to save."; scrollTo(0,0); return; }
 
-  $("save").disabled = true; $("guild").disabled = true;
+  working = true; $("save").disabled = true; $("guild").disabled = true;
   for(const [part,data,render,name] of jobs){
     try{
       const d = await api(`/api/dash/${part}/${id}`, data);
@@ -899,7 +924,7 @@ $("save").onclick = async () => {
     catch(e){ errors.push(e instanceof TypeError ? `${name}: can't reach the bot right now.` : `${name}: ${e.message}`); }
   }
   $("msg").textContent = errors.length ? errors.join(" ") : notes.join(" ") || "Saved.";
-  $("save").disabled = false; $("guild").disabled = false; scrollTo(0,0);
+  working = false; $("save").disabled = false; $("guild").disabled = false; scrollTo(0,0);
 };
 if(token){
   $("login").hidden = true; $("intro").hidden = true; $("app").hidden = false; $("dash").classList.add("authed");
