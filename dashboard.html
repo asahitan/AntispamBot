@@ -359,6 +359,7 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
     <div class="rule"></div>
     <button type="button" class="quick item" data-panel="antispam"><span>Anti-Spam</span><span class="state" aria-hidden="true"></span></button>
     <button type="button" class="quick item" data-panel="captcha"><span>CAPTCHA</span><span class="state" aria-hidden="true"></span></button>
+    <button type="button" class="quick item" data-panel="link"><span>Link mode</span><span class="state" aria-hidden="true"></span></button>
   </div>
   <div class="rule"></div>
   <button type="button" id="logout">Log out</button>
@@ -369,6 +370,7 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
   <button id="login">Login with Discord</button>
   <div id="form"></div>
   <div id="captchaForm"></div>
+  <div id="linkForm"></div>
   <button id="save" hidden>Save changes</button>
   <dialog id="ask"><p id="askText"></p><div class="row"><button type="button" id="askYes" class="small">Continue</button><button type="button" id="askNo" class="small">Cancel</button></div></dialog>
 </div>
@@ -668,7 +670,7 @@ function drawCaptcha(d){
   const toggle = (k,t) => `<label>${t}<input type="checkbox" data-c="${k}" ${s[k]?"checked":""}></label>`;
   const text = (k,t) => `<label class="stack">${t}<textarea data-c="${k}" maxlength="${d.message_max}" placeholder="Leave empty for the default. You can use {user} and {server}."></textarea></label>`;
   $("captchaForm").innerHTML = `<div class="panel" data-id="captcha" hidden><h2>CAPTCHA</h2>
-  <p>Buttons act right away. Settings are applied when you press Save changes. Link mode is set up in /configure.</p>
+  <p>Buttons act right away. Settings are applied when you press Save changes.</p>
   ${tools.top}
   ${card("Challenge", `${pick("challenge_type","Challenge")}${pick("difficulty","Difficulty")}${number("code_length","Code length")}${number("expiry_minutes","Challenge valid (minutes)")}${toggle("audio_option","Audio option")}${toggle("raid_mode_hard","Harder during raids")}`)}
   ${card("Protection", `${number("max_attempts","Wrong answers allowed (0 = no limit)")}${pick("fail_action","On too many fails")}${number("lockout_minutes","Lockout (minutes)")}${number("min_solve_seconds","Minimum solve seconds (0 = off)")}${number("kick_after_minutes","Kick unverified after minutes (0 = off)")}${number("new_account_days","Harder for accounts younger than (days)")}${toggle("reminder_dm","Reminder DM")}`)}
@@ -740,6 +742,90 @@ $("captchaForm").addEventListener("click", async e => {
   scrollTo(0,0);
 });
 
+// --- Link mode ---
+let linkLoaded = {};
+const linkValues = () => Object.fromEntries([...document.querySelectorAll("[data-l]")].map(e =>
+  [e.dataset.l, e.type==="checkbox" ? +e.checked : e.type==="number" ? (e.value === "" ? null : Number(e.value)) : e.value]));
+function drawLink(d){
+  const s = d.settings;
+  const off = k => !d.fingerprint && ["alt_action","evader_action","retention_days","delete_on_leave","ban_retention_days"].includes(k) ? "disabled" : "";
+  const number = (k,t) => `<label>${t}<input type="number" data-l="${k}" value="${s[k]}" min="${d.ranges[k][0]}" max="${d.ranges[k][1]}" ${off(k)}></label>`;
+  const pick = (k,t) => `<label>${t}<select data-l="${k}" ${off(k)}>${d.choices[k].map(([v,n]) => `<option value="${v}" ${v===s[k]?"selected":""}>${n}</option>`).join("")}</select></label>`;
+  const toggle = (k,t) => `<label>${t}<input type="checkbox" data-l="${k}" ${s[k]?"checked":""} ${off(k)}></label>`;
+  const channels = `<option value="0">CAPTCHA log channel</option>` + d.channels.map(c => `<option value="${c.id}">#${esc(c.name)}</option>`).join("");
+  $("linkForm").innerHTML = `<div class="panel" data-id="link" hidden><h2>Link mode</h2>
+  <p>New members verify on a private web page instead of an image CAPTCHA. Buttons act right away. Settings are applied when you press Save changes.</p>`
+  + card("Status", `<p class="note">Link mode is <b>${d.enabled ? "on" : "off"}</b> on this server.</p>
+      <div class="row">${d.enabled ? btn("disable","Turn Link mode off") : btn("enable","Turn Link mode on")}</div>
+      ${d.warnings.length ? `<p class="note">Needs attention:\n${esc(d.warnings.join("\n"))}</p>` : ""}`)
+  + card("Checks", `${pick("alt_action","Alt accounts")}${pick("vpn_action","VPN / proxy")}${pick("evader_action","Ban evaders")}${number("min_age_days","Minimum account age in days (0 = off)")}${pick("age_action","Younger accounts")}${toggle("require_login","Discord login")}${toggle("raid_strict","Stricter in raids")}${toggle("fallback","Image CAPTCHA fallback")}`)
+  + card("Review channel", `<label class="stack">Where staff reviews are posted<select data-l="review_channel_id">${channels}</select></label>`)
+  + card("Trusted roles", `<p class="note">Members with these roles skip the alt account, ban evader and VPN checks.</p>
+      ${chips(d.trusted,"trust_remove","None chosen.")}
+      <div class="row"><select id="linkRole" aria-label="Role to trust">${options(d.roles,"Choose a role")}</select>${btn("trust_add","Add",`data-select="linkRole"`)}</div>
+      ${d.trusted.length ? `<div class="row">${btn("trust_clear","Clear all")}</div>` : ""}`)
+  + card("Page look", `<label>Accent colour<input type="text" data-l="page_color" maxlength="7" placeholder="#5865F2"></label>
+      <label class="stack">Message above the button<textarea data-l="page_text" maxlength="${d.text_max}" placeholder="Leave empty for none."></textarea></label>
+      <label class="stack">Logo image link (https)<input type="text" data-l="page_logo" maxlength="${d.logo_max}" placeholder="https://example.com/logo.png"></label>`)
+  + card("Privacy", `<p class="note">Fingerprints are <b>${d.fingerprint ? "on" : "off"}</b>. Stored now: ${Number(d.fingerprints)}.</p>
+      <div class="row">${d.fingerprint ? btn("fingerprints_off","Turn fingerprints off") : btn("fingerprints_on","Turn fingerprints on")}</div>
+      ${number("retention_days","Delete fingerprints after days (0 = keep)")}${toggle("delete_on_leave","Delete when a member leaves")}${number("ban_retention_days","Keep banned members' fingerprints (days)")}
+      <label class="stack">Erase one member's data<span class="row"><input type="text" id="eraseId" inputmode="numeric" maxlength="25" placeholder="Member ID">${btn("erase","Erase",`data-input="eraseId"`)}</span></label>`)
+  + card("Statistics", `${d.stats.map(r => `<p class="note"><b>${r.name}</b>\n${esc(r.text)}</p>`).join("")}
+      <p class="note"><b>Latest outcomes</b>\n${d.events.length ? d.events.map(e => esc(`${new Date(e.time*1000).toLocaleString()}: ${e.text}`)).join("\n") : "None yet."}</p>
+      <div class="row">${btn("reload","Refresh")}</div>`)
+  + `</div>`;
+  // Set as values, never as HTML, because admins type these.
+  for(const k of ["review_channel_id","page_color","page_text","page_logo"]) document.querySelector(`[data-l="${k}"]`).value = s[k];
+  // A review channel that was deleted shows as the log channel.
+  const where = document.querySelector('[data-l="review_channel_id"]');
+  if(where.selectedIndex < 0) where.value = "0";
+  linkLoaded = linkValues();
+  $("save").hidden = false; $("menu").hidden = false;
+  dot("link", d.enabled); show(current);
+}
+
+// Redraw after a button, keeping settings that were edited but not saved yet.
+function redrawLink(d){
+  const unsaved = Object.entries(linkValues()).filter(([k,v]) => v !== linkLoaded[k]);
+  drawLink(d);
+  for(const [k,v] of unsaved){
+    const e = document.querySelector(`[data-l="${k}"]`);
+    if(e.disabled) continue;
+    if(e.type === "checkbox") e.checked = !!v; else e.value = v ?? "";
+  }
+}
+
+$("linkForm").addEventListener("click", async e => {
+  const b = e.target.closest("[data-act]");
+  if(!b || working) return;
+  const id = $("guild").value, path = `/api/dash/link/${id}`;
+  const body = {action:b.dataset.act};
+  if(b.dataset.role) body.role_id = b.dataset.role;
+  if(b.dataset.select) body.role_id = $(b.dataset.select).value;
+  if(b.dataset.input) body.member_id = $(b.dataset.input).value;
+  if(body.role_id === ""){ $("msg").textContent = "Pick a role first."; scrollTo(0,0); return; }
+
+  working = true; $("guild").disabled = true; $("msg").textContent = "Working…";
+  try{
+    const question = {
+      fingerprints_off:"Turn off fingerprints? Every stored fingerprint of this server is deleted and can't be brought back. Alt accounts and ban evaders are then not checked.",
+      erase:`Erase everything Link mode kept about member ${body.member_id}? This can't be undone.`}[body.action];
+    if(question){
+      if(!await ask(question)){ $("msg").textContent = "Nothing was changed."; return; }
+      body.confirm = true;
+    }
+    const d = body.action === "reload" ? await api(path) : await api(path, body);
+    redrawLink(d);
+    $("msg").textContent = d.message || "";
+  }catch(err){
+    $("msg").textContent = err instanceof TypeError ? "Can't reach the bot right now." : err.message;
+  }finally{
+    working = false; $("guild").disabled = false;
+  }
+  scrollTo(0,0);
+});
+
 // Only values the person changed are sent, so changes made in /configure meanwhile are not overwritten.
 const num = (k,text,v,r) => `<label>${text}<input type="number" data-k="${k}" value="${v}" min="${r[0]}" max="${r[1]}"></label>`;
 function draw(d){
@@ -762,10 +848,10 @@ const values = () => Object.fromEntries([...document.querySelectorAll("[data-k]"
 
 async function load(){
   const id = $("guild").value;
-  $("form").innerHTML = ""; $("captchaForm").innerHTML = ""; $("save").hidden = true; $("msg").textContent = "Loading…";
+  $("form").innerHTML = ""; $("captchaForm").innerHTML = ""; $("linkForm").innerHTML = ""; $("save").hidden = true; $("msg").textContent = "Loading…";
   const errors = [];
   // Loaded separately, so a problem with one page doesn't hide the other.
-  await Promise.all([["antispam",draw,"Anti-Spam"],["captcha",drawCaptcha,"CAPTCHA"]].map(async ([part,render,name]) => {
+  await Promise.all([["antispam",draw,"Anti-Spam"],["captcha",drawCaptcha,"CAPTCHA"],["link",drawLink,"Link mode"]].map(async ([part,render,name]) => {
     try{ const d = await api(`/api/dash/${part}/${id}`);
       if(id===$("guild").value) render(d);
     }catch(e){ errors.push(e instanceof TypeError ? `${name}: can't reach the bot right now.` : `${name}: ${e.message}`); }
@@ -774,7 +860,7 @@ async function load(){
 }
 $("guild").onchange = load;
 $("save").onclick = async () => {
-  const id = $("guild").value, jobs = [], errors = [];
+  const id = $("guild").value, jobs = [], errors = [], notes = [];
   const body = {filters:{}}, now = values();
   for(const [k,v] of Object.entries(now)) if(v!==loaded[k]){
     if(["punishment","timeout_minutes","limit","window"].includes(k)) body[k]=v; else body.filters[k]=v;
@@ -791,14 +877,28 @@ $("save").onclick = async () => {
     }
     jobs.push(["captcha",cap,drawCaptcha,"CAPTCHA"]);
   }
+  const linkChanged = Object.fromEntries(Object.entries(linkValues()).filter(([k,v]) => v!==linkLoaded[k]));
+  if(Object.keys(linkChanged).length){
+    const link = {settings:linkChanged};
+    if(linkChanged.evader_action === "off"){
+      if(!await ask("Turn ban evader matching off? The stored fingerprints of banned members are deleted.")) return;
+      link.confirm_evader_off = true;
+    }
+    jobs.push(["link",link,drawLink,"Link mode"]);
+  }
+
   if(!jobs.length){ $("msg").textContent = "No changes to save."; scrollTo(0,0); return; }
 
   $("save").disabled = true; $("guild").disabled = true;
   for(const [part,data,render,name] of jobs){
-    try{ render(await api(`/api/dash/${part}/${id}`, data)); }
+    try{
+      const d = await api(`/api/dash/${part}/${id}`, data);
+      render(d);
+      if(part==="link" && d.message && d.message!=="Saved.") notes.push(d.message);
+    }
     catch(e){ errors.push(e instanceof TypeError ? `${name}: can't reach the bot right now.` : `${name}: ${e.message}`); }
   }
-  $("msg").textContent = errors.length ? errors.join(" ") : "Saved.";
+  $("msg").textContent = errors.length ? errors.join(" ") : notes.join(" ") || "Saved.";
   $("save").disabled = false; $("guild").disabled = false; scrollTo(0,0);
 };
 if(token){
