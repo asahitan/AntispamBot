@@ -253,6 +253,7 @@ html[data-theme=discord] #dash.authed{background:linear-gradient(90deg,var(--pan
 #dash .side .group-btn{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
 #dash .group-btn[aria-expanded=false] .caret{transform:rotate(180deg)}
 #dash .group-list{display:flex;flex-direction:column;gap:4px;margin-top:8px;padding-left:12px}
+#dash .side .quick.item{color:var(--text);margin-top:6px}
 #dash .side .item{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--muted);padding:10px 12px 10px 16px}
 #dash .side .item.active{background:var(--panel-2);color:var(--text)}
 html[data-theme=discord] #dash .side .item.active{background:#404249;color:#fff}
@@ -267,7 +268,10 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
 #dash label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:12px 0}
 #dash input,#dash select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px 10px}
 #dash select{max-width:70%;text-transform:capitalize}
-#dash input[type=number]{width:96px;text-align:right}
+#dash select[data-c]{text-transform:none}
+#dash input[type=number]{width:96px;text-align:right;flex:none}
+#dash .card label.stack{flex-direction:column;align-items:stretch;gap:6px}
+#dash textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px 10px;min-height:5rem;resize:vertical}
 #dash input[type=checkbox]{appearance:none;flex:none;width:44px;height:24px;border-radius:12px;padding:0;position:relative;cursor:pointer}
 #dash input[type=checkbox]::after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:2px;left:2px}
 #dash input[type=checkbox]:checked{background:var(--ok)}#dash input[type=checkbox]:checked::after{left:22px}
@@ -339,6 +343,7 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
   <div id="menu" hidden>
     <div class="rule"></div>
     <button type="button" class="quick" data-panel="general">General</button>
+    <button type="button" class="quick item" data-panel="captcha"><span>CAPTCHA</span><span class="state" aria-hidden="true"></span></button>
     <div class="rule"></div>
     <button type="button" class="group-btn" id="groupBtn" aria-expanded="true" aria-controls="filterList"><span id="groupLabel">Filters</span><svg class="caret" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 7 4 16h16z"/></svg></button>
     <div class="group-list" id="filterList"></div>
@@ -351,6 +356,7 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
   <p id="msg" role="status"></p>
   <button id="login">Login with Discord</button>
   <div id="form"></div>
+  <div id="captchaForm"></div>
   <button id="save" hidden>Save changes</button>
 </div>
 </main>
@@ -557,7 +563,7 @@ async function api(path, body){
   const r = await fetch(API+path, {method:body?"POST":"GET",
     headers:{Authorization:"Bearer "+token, "Content-Type":"application/json"},
     body:body && JSON.stringify(body)});
-  const data = await r.json();
+  const data = await r.json().catch(() => ({error:"This part of the dashboard isn't available on the bot yet."}));
   if(r.status===401) sessionStorage.removeItem("token");
   if(!r.ok) throw new Error(data.error);
   return data;
@@ -583,6 +589,9 @@ function openList(open){
   $("groupBtn").setAttribute("aria-expanded", String(open));
 }
 function show(id){
+  const panels = [...document.querySelectorAll(".panel")];
+  // If one part failed to load, show the first one that did.
+  if(panels.length && !panels.some(p => p.dataset.id === id)) id = panels[0].dataset.id;
   current = id;
   document.querySelectorAll(".panel").forEach(p => p.hidden = p.dataset.id !== id);
   document.querySelectorAll("[data-panel]").forEach(b => {
@@ -613,6 +622,36 @@ document.addEventListener("click", e => { if(narrow.matches && !e.target.closest
 document.addEventListener("keydown", e => { if(e.key === "Escape" && narrow.matches) openList(false); });
 narrow.addEventListener?.("change", () => { openList(!narrow.matches); show(current); });
 $("form").addEventListener("change", dots);
+
+// --- CAPTCHA ---
+let capLoaded = {}, capEnabled = false;
+const capValues = () => Object.fromEntries([...document.querySelectorAll("[data-c]")].map(e =>
+  [e.dataset.c, e.type==="checkbox" ? +e.checked : e.type==="number" ? (e.value === "" ? null : Number(e.value)) : e.value]));
+const NAMES = {cooldown:"Lock out for a while", timeout:"Timeout", kick:"Kick", ban:"Ban",
+  image:"Image (type the code)", math:"Math problem", shape:"Pick the shape", odd:"Odd one out", random:"Random",
+  easy:"Easy", normal:"Normal", hard:"Hard"};
+function capDot(){
+  const b = document.querySelector('[data-panel="captcha"]');
+  b.classList.toggle("on", capEnabled);
+  b.title = capEnabled ? "On" : "Off";
+}
+function drawCaptcha(d){
+  const s = d.settings;
+  const number = (k,t) => `<label>${t}<input type="number" data-c="${k}" value="${s[k]}" min="${d.ranges[k][0]}" max="${d.ranges[k][1]}"></label>`;
+  const pick = (k,t) => `<label>${t}<select data-c="${k}">${d.choices[k].map(v => `<option value="${v}" ${v===s[k]?"selected":""}>${NAMES[v] || v}</option>`).join("")}</select></label>`;
+  const toggle = (k,t) => `<label>${t}<input type="checkbox" data-c="${k}" ${s[k]?"checked":""}></label>`;
+  const text = (k,t) => `<label class="stack">${t}<textarea data-c="${k}" maxlength="${d.message_max}" placeholder="Leave empty for the default. You can use {user} and {server}."></textarea></label>`;
+  $("captchaForm").innerHTML = `<div class="panel" data-id="captcha" hidden><h2>CAPTCHA</h2>
+  <p>CAPTCHA is <b>${d.enabled ? "on" : "off"}</b> on this server. Turn it on or off, and pick roles and modes, in /configure.</p>
+  <section class="card">${pick("challenge_type","Challenge")}${pick("difficulty","Difficulty")}${number("code_length","Code length")}${number("expiry_minutes","Challenge valid (minutes)")}${toggle("audio_option","Audio option")}${toggle("raid_mode_hard","Harder during raids")}</section>
+  <section class="card">${number("max_attempts","Wrong answers allowed (0 = no limit)")}${pick("fail_action","On too many fails")}${number("lockout_minutes","Lockout (minutes)")}${number("min_solve_seconds","Minimum solve seconds (0 = off)")}${number("kick_after_minutes","Kick unverified after minutes (0 = off)")}${number("new_account_days","Harder for accounts younger than (days)")}${toggle("reminder_dm","Reminder DM")}</section>
+  <section class="card">${text("success_message","Message after verifying")}${text("welcome_message","Welcome message in the CAPTCHA channel")}</section></div>`;
+  // Set as a value, never as HTML, because admins type these.
+  for(const k of ["success_message","welcome_message"]) document.querySelector(`[data-c="${k}"]`).value = s[k];
+  capEnabled = d.enabled; capLoaded = capValues();
+  $("save").hidden = false; $("menu").hidden = false;
+  capDot(); show(current);
+}
 openList(!narrow.matches);
 
 // Only values the person changed are sent, so changes made in /configure meanwhile are not overwritten.
@@ -630,28 +669,51 @@ function draw(d){
   ${nums.map(([k,t])=>num(k,t,f[k],r[k])).join("")}`)).join("");
   $("filterList").innerHTML = GROUPS.map(([name,on])=>`<button type="button" class="item" data-panel="${on}"><span>${name}</span><span class="state" aria-hidden="true"></span></button>`).join("");
   loaded = values(); $("save").hidden = false; $("menu").hidden = false;
-  dots(); show(current);
+  dots(); capDot(); show(current);
 }
 const values = () => Object.fromEntries([...document.querySelectorAll("[data-k]")].map(e =>
   [e.dataset.k, e.type==="checkbox" ? +e.checked : e.type==="number" ? Number(e.value) : e.value]));
 
 async function load(){
   const id = $("guild").value;
-  $("form").innerHTML = ""; $("save").hidden = true; $("msg").textContent = "Loading…";
-  try{ const d = await api("/api/dash/antispam/"+id);
-    if(id===$("guild").value){ draw(d); $("msg").textContent = ""; } }catch(e){ fail(e); }
+  $("form").innerHTML = ""; $("captchaForm").innerHTML = ""; $("save").hidden = true; $("msg").textContent = "Loading…";
+  const errors = [];
+  // Loaded separately, so a problem with one page doesn't hide the other.
+  await Promise.all([["antispam",draw,"Anti-Spam"],["captcha",drawCaptcha,"CAPTCHA"]].map(async ([part,render,name]) => {
+    try{ const d = await api(`/api/dash/${part}/${id}`);
+      if(id===$("guild").value) render(d);
+    }catch(e){ errors.push(e instanceof TypeError ? `${name}: can't reach the bot right now.` : `${name}: ${e.message}`); }
+  }));
+  if(id===$("guild").value) $("msg").textContent = errors.join(" ");
 }
 $("guild").onchange = load;
 $("save").onclick = async () => {
-  const body = {filters:{}}, now = values(), id = $("guild").value;
+  const id = $("guild").value, jobs = [], errors = [];
+  const body = {filters:{}}, now = values();
   for(const [k,v] of Object.entries(now)) if(v!==loaded[k]){
     if(["punishment","timeout_minutes","limit","window"].includes(k)) body[k]=v; else body.filters[k]=v;
   }
   if("timeout_minutes" in body || body.punishment==="timeout"){ body.punishment=now.punishment; body.timeout_minutes=now.timeout_minutes; }
-  $("save").disabled = true;
-  try{ draw(await api("/api/dash/antispam/"+id, body)); $("msg").textContent = "Saved."; scrollTo(0,0); }
-  catch(e){ fail(e); scrollTo(0,0); }
-  $("save").disabled = false;
+  if(Object.keys(body).length > 1 || Object.keys(body.filters).length) jobs.push(["antispam",body,draw,"Anti-Spam"]);
+
+  const changed = Object.fromEntries(Object.entries(capValues()).filter(([k,v]) => v!==capLoaded[k]));
+  if(Object.keys(changed).length){
+    const cap = {settings:changed};
+    if(changed.fail_action === "ban"){
+      if(!confirm("Ban members who use up their wrong answers? A ban is permanent, and someone can fail by honest mistake.")) return;
+      cap.confirm_ban = true;
+    }
+    jobs.push(["captcha",cap,drawCaptcha,"CAPTCHA"]);
+  }
+  if(!jobs.length){ $("msg").textContent = "No changes to save."; scrollTo(0,0); return; }
+
+  $("save").disabled = true; $("guild").disabled = true;
+  for(const [part,data,render,name] of jobs){
+    try{ render(await api(`/api/dash/${part}/${id}`, data)); }
+    catch(e){ errors.push(e instanceof TypeError ? `${name}: can't reach the bot right now.` : `${name}: ${e.message}`); }
+  }
+  $("msg").textContent = errors.length ? errors.join(" ") : "Saved.";
+  $("save").disabled = false; $("guild").disabled = false; scrollTo(0,0);
 };
 if(token){
   $("login").hidden = true; $("intro").hidden = true; $("app").hidden = false; $("dash").classList.add("authed");
