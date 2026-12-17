@@ -613,7 +613,7 @@ function show(id){
   if(panels.length && !panels.some(p => p.dataset.id === id)) id = panels[0].dataset.id;
   current = id;
   panels.forEach(p => p.hidden = p.dataset.id !== id);
-  const menuId = id === "link" ? "captcha" : id;   // Link mode is a tab of CAPTCHA
+  const menuId = id === "link" || id === "lockdown" ? "captcha" : id;   // Lockdown and Link mode are tabs of CAPTCHA
   document.querySelectorAll("#menu [data-panel]").forEach(b => {
     const on = b.dataset.panel === menuId;
     b.classList.toggle("active", on);
@@ -626,7 +626,7 @@ function dot(id, on){
   b.classList.toggle("on", on);
   b.title = on ? "On" : "Off";
 }
-const tabs = active => `<div class="tabs">${[["captcha","Verification"],["link","Link mode"]].map(([id,name]) =>
+const tabs = active => `<div class="tabs">${[["captcha","Verification"],["lockdown","Lockdown"],["link","Link mode"]].map(([id,name]) =>
   `<button type="button" data-tab="${id}" ${id===active?'aria-current="true"':""}>${name}</button>`).join("")}</div>`;
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-tab]");
@@ -657,7 +657,7 @@ const chips = (list, act, none) => list.length
 
 function captchaTools(d){
   const m = d.manage;
-  if(!m) return {top:"", bottom:""};   // older bot file
+  if(!m) return {top:"", bottom:"", lockdown:""};   // older bot file
   const rename = (id, act, title, value) => `<label class="stack">${title}<span class="row"><input type="text" id="${id}" maxlength="100" value="${esc(value)}">${btn(act,"Rename",`data-input="${id}"`)}</span></label>`;
   const pickRow = (id, act, list, first, text) => `<div class="row"><select id="${id}" aria-label="${first}">${options(list, first)}</select>${btn(act,text,`data-select="${id}"`)}</div>`;
   const top = card("Status", `<p class="note">CAPTCHA is <b>${d.enabled ? "on" : "off"}</b> on this server.</p>
@@ -671,12 +671,12 @@ function captchaTools(d){
   const lockLabel = {off:"Switch to Mode 2", applying:"Cancel and go back to Mode 1", on:"Switch back to Mode 1", restoring:"Retry switching back"}[state];
   const bottom = card("Verify existing members", `<p class="note">${esc(m.bulk.text || "Give the verified roles to members who were here before CAPTCHA.")}</p>
       <div class="row">${m.bulk.running ? btn("bulk_stop","Stop verifying") : btn("bulk_plan","Verify existing members")}${btn("reload","Refresh")}</div>`)
-    + card("Lockdown (Mode 2)", `<p class="note">${esc(m.lockdown.text)}</p>
+    + card("Statistics", `<div class="scroll"><table><tr><th></th><th>Started</th><th>Verified</th><th>By hand</th><th>Correct</th><th>Wrong</th><th>Expired</th></tr>${m.stats.map(r=>`<tr><th>${r.name}</th>${["started","verified","manual","correct","wrong","expired"].map(k=>`<td>${Number(r[k])}</td>`).join("")}</tr>`).join("")}</table></div>`);
+  const lockdown = card("Lockdown (Mode 2)", `<p class="note">${esc(m.lockdown.text)}</p>
       <div class="row">${btn("lockdown_plan",lockLabel)}${btn("reload","Refresh")}</div>
       <p class="note">Roles that keep access in Mode 2:</p>${chips(m.trusted,"trust_remove","None chosen.")}
-      ${pickRow("trustRole","trust_add",m.all_roles,"Choose a role","Add")}`)
-    + card("Statistics", `<div class="scroll"><table><tr><th></th><th>Started</th><th>Verified</th><th>By hand</th><th>Correct</th><th>Wrong</th><th>Expired</th></tr>${m.stats.map(r=>`<tr><th>${r.name}</th>${["started","verified","manual","correct","wrong","expired"].map(k=>`<td>${Number(r[k])}</td>`).join("")}</tr>`).join("")}</table></div>`);
-  return {top, bottom};
+      ${pickRow("trustRole","trust_add",m.all_roles,"Choose a role","Add")}`);
+  return {top, bottom, lockdown};
 }
 
 function drawCaptcha(d){
@@ -691,7 +691,8 @@ function drawCaptcha(d){
   ${card("Challenge", `${pick("challenge_type","Challenge")}${pick("difficulty","Difficulty")}${number("code_length","Code length")}${number("expiry_minutes","Challenge valid (minutes)")}${toggle("audio_option","Audio option")}${toggle("raid_mode_hard","Harder during raids")}`)}
   ${card("Protection", `${number("max_attempts","Wrong answers allowed (0 = no limit)")}${pick("fail_action","On too many fails")}${number("lockout_minutes","Lockout (minutes)")}${number("min_solve_seconds","Minimum solve seconds (0 = off)")}${number("kick_after_minutes","Kick unverified after minutes (0 = off)")}${number("new_account_days","Harder for accounts younger than (days)")}${toggle("reminder_dm","Reminder DM")}`)}
   ${card("Messages", `${text("success_message","Message after verifying")}${text("welcome_message","Welcome message in the CAPTCHA channel")}`)}
-  ${tools.bottom}</div>`;
+  ${tools.bottom}</div>` + (tools.lockdown ? `<div class="panel" data-id="lockdown" hidden><h2>CAPTCHA</h2>${tabs("lockdown")}
+  <p>Mode 2 hides the server's channels until a member verifies. Buttons act right away.</p>${tools.lockdown}</div>` : "");
   // Set as a value, never as HTML, because admins type these.
   for(const k of ["success_message","welcome_message"]) document.querySelector(`[data-c="${k}"]`).value = s[k];
   capEnabled = d.enabled; capLoaded = capValues();
