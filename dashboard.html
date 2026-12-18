@@ -410,6 +410,26 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
   .as-menu{right:-4px;}
 }
 @media (max-width:360px){.as-login{padding:.4375rem .75rem;font-size:.8125rem;}}
+.as-srv[hidden]{display:none;}
+.as-user-btn:disabled{opacity:.6;cursor:not-allowed;}
+.as-ini{display:flex;align-items:center;justify-content:center;background:var(--brand,var(--ok));color:#fff;font-weight:700;font-size:14px;line-height:1;text-transform:uppercase;}
+.as-mi .as-av{width:28px;height:28px;font-size:13px;}
+.as-mi span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.as-mi:disabled{opacity:.6;cursor:not-allowed;}
+.as-srvmenu{min-width:260px;max-height:min(60vh,420px);overflow-y:auto;}
+.as-srv-cur{display:flex;align-items:center;gap:10px;padding:10px;margin-bottom:4px;border-radius:6px;background:rgba(88,101,242,.22);}
+.as-srv-cur .as-mname{min-width:0;}
+.as-srvmenu .as-mname b{max-width:none;}
+.as-mname .as-srv-lbl{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#949CF7;}
+@media (max-width:900px){
+  .as-srvmenu{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 64px);width:auto;min-width:0;max-width:none;}
+}
+@media (max-width:400px){
+  .nav-actions{gap:4px;}
+  .brand{font-size:16px;}
+  .as-user-btn{padding:0 4px 0 3px;gap:3px;}
+  .as-av{width:28px;height:28px;}
+}
 </style>
 </head><body>
 <header class="site-header">
@@ -465,7 +485,7 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
 <main id="dash">
 <aside class="side" id="app" aria-label="Bot features" hidden>
   <div class="side-title">Dashboard</div>
-  <label class="server">Server <select id="guild"></select></label>
+  <label class="server" hidden>Server <select id="guild"></select></label>
   <div id="menu" hidden>
     <div class="rule"></div>
     <nav aria-label="Feature categories">
@@ -1384,7 +1404,7 @@ $("save").onclick = async () => {
 if(token){
   $("login").hidden = true; $("intro").hidden = true; $("app").hidden = false; $("dash").classList.add("authed");
   api("/api/dash/guilds").then(list => {
-    for(const g of list) $("guild").add(new Option(g.name, g.id));
+    for(const g of list){ const o = new Option(g.name, g.id); if(g.icon) o.dataset.icon = g.icon; $("guild").add(o); }
     if(list.length) load(); else $("msg").textContent = "No servers where you're an Administrator and the bot is added.";
   }).catch(fail);
 }
@@ -1449,19 +1469,32 @@ if(token){
     render();
   }
 
-  var menuEl = null, menuBtn = null;
-  function closeMenu(focusBtn){
-    if(!menuEl) return;
-    menuEl.hidden = true;
-    menuBtn.setAttribute("aria-expanded", "false");
-    if(focusBtn) menuBtn.focus();
+  // open/close handling shared by the server picker and the profile menu
+  var menus = [];
+  var srvWrap = el("div", "as-user as-srv");
+  srvWrap.hidden = true;
+  function closeMenu(m, focusBtn){
+    m.menu.hidden = true;
+    m.btn.setAttribute("aria-expanded", "false");
+    if(focusBtn) m.btn.focus();
+  }
+  function addMenu(btn, menu, wrap){
+    var m = {btn: btn, menu: menu, wrap: wrap};
+    menus.push(m);
+    btn.addEventListener("click", function(){
+      var open = menu.hidden;
+      menus.forEach(function(o){ if(o !== m) closeMenu(o, false); });
+      menu.hidden = !open;
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    return m;
   }
 
   function render(){
     var token = getToken();
     var user = token ? (getUser() || {name: "Discord user", avatar: avatarOf({id: "0"})}) : null;
     slot.textContent = ""; foot.textContent = "";
-    menuEl = null; menuBtn = null;
+    menus = menus.filter(function(m){ return m.wrap === srvWrap; });
 
     if(!user){
       if(!onDash){   // the dashboard page already has its own "Login with Discord" button
@@ -1479,6 +1512,7 @@ if(token){
       return;
     }
 
+    if(onDash) slot.appendChild(srvWrap);   // server picker sits left of the profile picture
     var wrap = el("div", "as-user");
     var btn = el("button", "as-user-btn");
     btn.type = "button";
@@ -1505,14 +1539,9 @@ if(token){
     lo.addEventListener("click", logout);
     menu.appendChild(head); menu.appendChild(dl); menu.appendChild(lo);
 
-    btn.addEventListener("click", function(){
-      var open = menu.hidden;
-      menu.hidden = !open;
-      btn.setAttribute("aria-expanded", open ? "true" : "false");
-    });
+    addMenu(btn, menu, wrap);
     wrap.appendChild(btn); wrap.appendChild(menu);
     slot.appendChild(wrap);
-    menuEl = menu; menuBtn = btn;
 
     // bottom of the mobile menu
     var row = el("div", "sn-user");
@@ -1526,11 +1555,74 @@ if(token){
   }
 
   document.addEventListener("click", function(e){
-    if(menuEl && !menuEl.hidden && !menuEl.parentNode.contains(e.target)) closeMenu(false);
+    menus.forEach(function(m){ if(!m.menu.hidden && !m.wrap.contains(e.target)) closeMenu(m, false); });
   });
   document.addEventListener("keydown", function(e){
-    if(e.key === "Escape" && menuEl && !menuEl.hidden){ closeMenu(true); }
+    if(e.key !== "Escape") return;
+    menus.forEach(function(m){ if(!m.menu.hidden) closeMenu(m, true); });
   });
+
+  // --- Server picker (dashboard only). The hidden <select id="guild"> on the page stays the source of truth. ---
+  var sel = document.getElementById("guild");
+  function srvIcon(opt){
+    var name = opt.text, ic = opt.dataset ? opt.dataset.icon : "";
+    function fallback(){ return el("span", "as-av as-ini", Array.from(String(name || "?"))[0] || "?"); }
+    if(!ic) return fallback();
+    var img = el("img", "as-av");
+    img.alt = ""; img.width = 32; img.height = 32;
+    img.src = /^https?:\/\//.test(ic) ? ic : "https://cdn.discordapp.com/icons/" + opt.value + "/" + ic + ".png?size=64";
+    img.addEventListener("error", function(){ if(img.parentNode) img.parentNode.replaceChild(fallback(), img); });
+    return img;
+  }
+  function renderSrv(){
+    menus = menus.filter(function(m){ return m.wrap !== srvWrap; });
+    srvWrap.textContent = "";
+    if(!onDash || !sel || !getToken() || !sel.options.length){ srvWrap.hidden = true; return; }
+    var opts = Array.prototype.slice.call(sel.options);
+    var cur = sel.options[sel.selectedIndex] || opts[0];
+    srvWrap.hidden = false;
+    var btn = el("button", "as-user-btn as-srv-btn");
+    btn.type = "button";
+    btn.setAttribute("aria-haspopup", "menu");
+    btn.setAttribute("aria-expanded", "false");
+    btn.setAttribute("aria-label", "Server: " + cur.text);
+    btn.title = cur.text;
+    btn.disabled = sel.disabled;
+    btn.appendChild(srvIcon(cur));
+    btn.insertAdjacentHTML("beforeend", CARET);
+    var menu = el("div", "as-menu as-srvmenu");
+    menu.hidden = true;
+    menu.setAttribute("role", "menu");
+    var head = el("div", "as-srv-cur");
+    head.appendChild(srvIcon(cur));
+    var t = el("div", "as-mname");
+    t.appendChild(el("small", "as-srv-lbl", "Current server"));
+    t.appendChild(el("b", null, cur.text));
+    head.appendChild(t);
+    menu.appendChild(head);
+    var m = addMenu(btn, menu, srvWrap);
+    opts.forEach(function(o){
+      if(o === cur) return;
+      var it = el("button", "as-mi");
+      it.type = "button";
+      it.setAttribute("role", "menuitem");
+      it.disabled = sel.disabled;
+      it.appendChild(srvIcon(o));
+      it.appendChild(el("span", null, o.text));
+      it.addEventListener("click", function(){
+        closeMenu(m, false);
+        if(sel.disabled) return;
+        sel.value = o.value;
+        sel.dispatchEvent(new Event("change", {bubbles: true}));
+      });
+      menu.appendChild(it);
+    });
+    srvWrap.appendChild(btn); srvWrap.appendChild(menu);
+  }
+  if(onDash && sel){
+    new MutationObserver(renderSrv).observe(sel, {childList: true, attributes: true, attributeFilter: ["disabled"]});
+    sel.addEventListener("change", renderSrv);
+  }
 
   function refresh(){
     var token = getToken();
