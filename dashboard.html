@@ -126,7 +126,7 @@
 
   @media (max-width:900px){
     .sn-toggle{display:inline-flex;}
-    .site-nav{position:fixed;top:0;bottom:0;left:0;width:min(320px,86vw);margin:0;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);background:var(--panel);border-right:1px solid var(--line);border-radius:0 14px 14px 0;box-shadow:0 16px 40px rgba(0,0,0,.55);overflow-y:auto;overscroll-behavior:contain;z-index:80;transform:translateX(-105%);visibility:hidden;transition:transform .25s ease,visibility 0s linear .25s;}
+    .site-nav{position:fixed;top:0;bottom:0;right:0;width:min(320px,86vw);margin:0;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);background:var(--panel);border-left:1px solid var(--line);border-radius:14px 0 0 14px;box-shadow:-16px 0 40px rgba(0,0,0,.55);display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;z-index:80;transform:translateX(110%);visibility:hidden;transition:transform .25s ease,visibility 0s linear .25s;}
     .site-nav.open{transform:none;visibility:visible;transition:transform .25s ease,visibility 0s;}
     .sn-head{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 12px 20px;border-bottom:1px solid var(--line);}
     .sn-title{font:600 18px/1.2 'Space Grotesk',sans-serif;color:var(--text);}
@@ -261,7 +261,6 @@ html[data-theme=discord] #dash .side .item.active{background:#404249;color:#fff}
 html[data-theme=discord] #dash .item.active::before{background:#fff}
 #dash .state{flex:none;width:8px;height:8px;border-radius:50%;border:1px solid var(--muted)}
 #dash .item.on .state{background:var(--ok);border-color:var(--ok)}
-#dash .side #logout{margin-top:14px;color:var(--muted)}
 #dash .panel h2{font-size:clamp(1.75rem,4vw,2.5rem);line-height:1.15;padding:0}
 #dash .panel>p{color:var(--muted);margin:10px 0 18px}
 #dash .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 16px;margin:12px 0}
@@ -367,16 +366,61 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
   #dash.authed{background:linear-gradient(90deg,transparent 319px,var(--line) 319px,var(--line) 320px,transparent 320px)}
   html[data-theme=discord] #dash.authed{background:linear-gradient(90deg,var(--panel) 319px,#1E1F22 319px,#1E1F22 320px,transparent 320px)}
 }
-</style></head><body>
+</style><style id="as-auth-css">
+/* ===== Login button, profile menu, menu icons, bottom login/logout ===== */
+.site-header .nav{flex-wrap:nowrap;}
+.nav-actions{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.nav-actions:empty{display:none;}
+.sn-ico,.sn-foot{display:none;}
+.as-login{border:0;cursor:pointer;font-family:inherit;line-height:1.2;white-space:nowrap;padding:.5rem 1rem;font-size:.875rem;}
+.as-user{position:relative;}
+.as-user-btn{display:inline-flex;align-items:center;gap:6px;height:42px;padding:0 8px 0 5px;background:transparent;border:0;border-radius:999px;color:var(--text);cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.as-user-btn:hover,.as-user-btn[aria-expanded="true"]{background:var(--panel-2);}
+.as-user-btn .as-caret{flex:none;transition:transform .15s ease;}
+.as-user-btn[aria-expanded="true"] .as-caret{transform:rotate(180deg);}
+.as-av{display:block;width:32px;height:32px;border-radius:50%;object-fit:cover;background:var(--panel-2);flex:none;}
+.as-menu{position:absolute;right:0;top:calc(100% + 8px);min-width:224px;max-width:calc(100vw - 24px);padding:6px;background:var(--dark,var(--panel));border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 16px rgba(0,0,0,.4);z-index:5;}
+.as-menu[hidden]{display:none;}
+.as-mhead{display:flex;align-items:center;gap:10px;padding:8px 10px 10px;margin-bottom:4px;border-bottom:1px solid var(--line);}
+.as-mname{min-width:0;}
+.as-mname b{display:block;font-weight:600;font-size:14px;line-height:1.3;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px;}
+.as-mname small{display:block;font-size:12px;color:var(--muted);}
+.as-mi{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;border-radius:4px;background:none;color:var(--text);font-family:inherit;font-size:14px;font-weight:500;line-height:1.3;text-align:left;text-decoration:none;cursor:pointer;}
+.as-mi:hover,.as-mi:focus-visible{background:var(--panel-2);}
+.as-mi svg{flex:none;color:var(--muted);}
+.as-mi.danger:hover{background:var(--block);color:#fff;}
+.as-mi.danger:hover svg{color:#fff;}
+@media (max-width:900px){
+  .site-header .nav{gap:10px;}
+  .nav-actions{margin-left:auto;}
+  .as-login{padding:.4375rem .875rem;}
+  .sn-head{flex:none;}
+  .sn-list{flex:none;}
+  .sn-ico{display:block;flex:none;color:var(--muted);}
+  .sn-link{gap:12px;}
+  .sn-link > span{flex:1;min-width:0;text-align:left;}
+  .sn-link:hover .sn-ico,.sn-item.open > .sn-link .sn-ico,.sn-link[aria-current="page"] .sn-ico,.sn-item.is-current > .sn-link .sn-ico{color:var(--text);}
+  .sn-foot{display:block;position:sticky;bottom:0;margin-top:auto;padding:12px;background:var(--panel);border-top:1px solid var(--line);}
+  .sn-foot:empty{display:none;}
+  .sn-user{display:flex;align-items:center;gap:10px;padding:2px 4px 12px;min-width:0;}
+  .sn-user b{font-size:14px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .sn-foot .btn,.sn-foot .sn-logout{display:flex;width:100%;align-items:center;justify-content:center;gap:8px;padding:11px 14px;font-size:15px;box-sizing:border-box;}
+  .sn-logout{border:1px solid var(--line);border-radius:4px;background:transparent;color:var(--text);font-family:inherit;font-weight:600;cursor:pointer;}
+  .sn-logout:hover{background:var(--block);border-color:var(--block);color:#fff;}
+  .as-menu{right:-4px;}
+}
+@media (max-width:360px){.as-login{padding:.4375rem .75rem;font-size:.8125rem;}}
+</style>
+</head><body>
 <header class="site-header">
   <div class="nav">
     <div class="brand"><img class="brand-logo" src="data:image/png;base64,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" alt="Antispam logo">Antispam<span class="dot" id="navdot"></span></div>
     <nav class="site-nav" id="siteNav" aria-label="Main">
       <div class="sn-head"><span class="sn-title">Antispam</span><button type="button" class="sn-close" id="navClose" aria-label="Close menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button></div>
       <ul class="sn-list">
-          <li class="sn-item"><a class="sn-link" href="/">Home</a></li><li class="sn-item"><a class="sn-link" href="/dashboard.html" aria-current="page">Dashboard</a></li>
+          <li class="sn-item"><a class="sn-link" href="/"><svg class="sn-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a></li><li class="sn-item"><a class="sn-link" href="/dashboard.html" aria-current="page"><svg class="sn-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></a></li>
           <li class="sn-item has-sub">
-            <button type="button" class="sn-link sn-trigger" aria-expanded="false" aria-controls="subFeatures">Features<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
+            <button type="button" class="sn-link sn-trigger" aria-expanded="false" aria-controls="subFeatures"><svg class="sn-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg><span>Features</span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
             <ul class="sn-sub" id="subFeatures">
               <li><a href="/features.html#quickstart">Quickstart</a></li>
               <li><a href="/features.html#antispam">Anti-Spam</a></li>
@@ -391,10 +435,9 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
               </li>
             </ul>
           </li>
-          <li class="sn-item"><a class="sn-link" href="/features.html#moderation">Commands</a></li>
-          <li class="sn-item"><a class="sn-link" href="/announcements.html">Announcements</a></li>
+          <li class="sn-item"><a class="sn-link" href="/announcements.html"><svg class="sn-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span>Announcements</span></a></li>
           <li class="sn-item has-sub">
-            <button type="button" class="sn-link sn-trigger" aria-expanded="false" aria-controls="subGuides">Guides<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
+            <button type="button" class="sn-link sn-trigger" aria-expanded="false" aria-controls="subGuides"><svg class="sn-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg><span>Guides</span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
             <ul class="sn-sub" id="subGuides">
               <li><a href="/setup-guide.html">Setup guide</a></li>
               <li><a href="/commands.html">Commands</a></li>
@@ -404,7 +447,7 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
             </ul>
           </li>
           <li class="sn-item has-sub">
-            <button type="button" class="sn-link sn-trigger" aria-expanded="false" aria-controls="subSupport">Support<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
+            <button type="button" class="sn-link sn-trigger" aria-expanded="false" aria-controls="subSupport"><svg class="sn-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Support</span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
             <ul class="sn-sub sn-sub-right" id="subSupport">
               <li><a href="https://discord.gg/wgDauHEPhc" target="_blank" rel="noopener">Discord Server</a></li>
               <li><a href="mailto:antispamdevs@gmail.com">Email Us</a></li>
@@ -412,7 +455,9 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
             </ul>
           </li>
         </ul>
+    <div class="sn-foot" id="authFoot"></div>
     </nav>
+    <div class="nav-actions" id="authSlot"></div>
     <button type="button" class="sn-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="siteNav"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></button>
   </div>
   <div class="sn-backdrop" id="navBackdrop" hidden></div>
@@ -437,8 +482,6 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
       <div class="cat-list" id="cat-server" hidden><p class="cat-empty">Nothing here is on the website yet. Use /configure in Discord.</p></div>
     </nav>
   </div>
-  <div class="rule"></div>
-  <button type="button" id="logout">Log out</button>
 </aside>
 <div class="content">
   <div id="intro"><h1>Dashboard</h1><p class="lead">Choose a server and set up its Antispam protection features.</p></div>
@@ -650,8 +693,6 @@ $("login").onclick = () => {
     client_id:CLIENT_ID, response_type:"token", scope:"identify", state,
     redirect_uri:location.origin+location.pathname});
 };
-const logout = () => { sessionStorage.removeItem("token"); location.reload(); };
-$("logout").onclick = logout;
 
 async function api(path, body){
   const r = await fetch(API+path, {method:body?"POST":"GET",
@@ -659,7 +700,7 @@ async function api(path, body){
     body:body && JSON.stringify(body)});
   const data = await r.json().catch(() => ({error:"This part of the dashboard isn't available on the bot yet."}));
   if(r.status===401){
-    sessionStorage.removeItem("token");
+    sessionStorage.removeItem("token"); sessionStorage.removeItem("as-user"); if(window.asAuth) window.asAuth.render();
     $("app").hidden = true; $("save").hidden = true; $("dash").classList.remove("authed");
     $("form").innerHTML = ""; $("captchaForm").innerHTML = ""; $("linkForm").innerHTML = ""; $("browseForm").innerHTML = ""; $("wordsForm").innerHTML = ""; $("dupForm").innerHTML = "";
     asData = capData = linkData = wordsData = dupData = null;
@@ -1347,5 +1388,174 @@ if(token){
     if(list.length) load(); else $("msg").textContent = "No servers where you're an Administrator and the bot is added.";
   }).catch(fail);
 }
+</script>
+<script>
+// --- Discord login (top right on desktop, bottom of the menu on mobile) ---
+(function(){
+  try{
+  var CLIENT_ID = "1091852954069381200";
+  var DASH = "/dashboard.html";
+  var slot = document.getElementById("authSlot");
+  var foot = document.getElementById("authFoot");
+  if(!slot || !foot) return;
+  var onDash = !!document.getElementById("dash");
+  var ICON_IN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>';
+  var ICON_OUT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
+  var ICON_DASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
+  var CARET = '<svg class="as-caret" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 9.5 12 15l5-5.5z"/></svg>';
+
+  function getToken(){ try{ return sessionStorage.getItem("token"); }catch(e){ return null; } }
+  function getUser(){
+    try{ var u = JSON.parse(sessionStorage.getItem("as-user") || "null"); return (u && typeof u === "object") ? u : null; }
+    catch(e){ return null; }
+  }
+  function setUser(u){
+    try{ if(u) sessionStorage.setItem("as-user", JSON.stringify(u)); else sessionStorage.removeItem("as-user"); }catch(e){}
+  }
+  function el(tag, cls, text){
+    var e = document.createElement(tag);
+    if(cls) e.className = cls;
+    if(text != null) e.textContent = text;
+    return e;
+  }
+  function avatarOf(d){
+    var id = String(d && d.id || "0");
+    if(d && d.avatar) return "https://cdn.discordapp.com/avatars/" + id + "/" + d.avatar + ".png?size=64";
+    var idx = 0;
+    try{
+      if(d && d.discriminator && d.discriminator !== "0") idx = Number(d.discriminator) % 5;
+      else idx = Number((BigInt(id) >> BigInt(22)) % BigInt(6));
+    }catch(e){ idx = 0; }
+    return "https://cdn.discordapp.com/embed/avatars/" + idx + ".png";
+  }
+  function closeDrawer(){
+    var nav = document.getElementById("siteNav"), c = document.getElementById("navClose");
+    if(nav && c && nav.classList.contains("open")) c.click();
+  }
+  function login(){
+    var state = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (String(Date.now()) + Math.random().toString(36).slice(2));
+    try{ sessionStorage.setItem("state", state); }catch(e){}
+    // The dashboard page handles the return from Discord, so it is the page we send people back to.
+    var redirect = location.origin + (onDash ? location.pathname : DASH);
+    location.href = "https://discord.com/oauth2/authorize?" + new URLSearchParams({
+      client_id: CLIENT_ID, response_type: "token", scope: "identify", state: state, redirect_uri: redirect
+    }).toString();
+  }
+  function logout(){
+    try{ sessionStorage.removeItem("token"); }catch(e){}
+    setUser(null);
+    if(onDash){ location.reload(); return; }
+    closeDrawer();
+    render();
+  }
+
+  var menuEl = null, menuBtn = null;
+  function closeMenu(focusBtn){
+    if(!menuEl) return;
+    menuEl.hidden = true;
+    menuBtn.setAttribute("aria-expanded", "false");
+    if(focusBtn) menuBtn.focus();
+  }
+
+  function render(){
+    var token = getToken();
+    var user = token ? (getUser() || {name: "Discord user", avatar: avatarOf({id: "0"})}) : null;
+    slot.textContent = ""; foot.textContent = "";
+    menuEl = null; menuBtn = null;
+
+    if(!user){
+      if(!onDash){   // the dashboard page already has its own "Login with Discord" button
+        var b = el("button", "btn as-login", "Login");
+        b.type = "button";
+        b.addEventListener("click", login);
+        slot.appendChild(b);
+      }
+
+      var f = el("button", "btn as-login-wide");
+      f.type = "button";
+      f.innerHTML = ICON_IN + "<span>Login with Discord</span>";
+      f.addEventListener("click", login);
+      foot.appendChild(f);
+      return;
+    }
+
+    var wrap = el("div", "as-user");
+    var btn = el("button", "as-user-btn");
+    btn.type = "button";
+    btn.setAttribute("aria-haspopup", "menu");
+    btn.setAttribute("aria-expanded", "false");
+    btn.setAttribute("aria-label", "Account menu for " + user.name);
+    var img = el("img", "as-av"); img.alt = ""; img.width = 32; img.height = 32; img.src = user.avatar;
+    btn.appendChild(img);
+    btn.insertAdjacentHTML("beforeend", CARET);
+
+    var menu = el("div", "as-menu");
+    menu.hidden = true;
+    menu.setAttribute("role", "menu");
+    var head = el("div", "as-mhead");
+    var img2 = el("img", "as-av"); img2.alt = ""; img2.width = 32; img2.height = 32; img2.src = user.avatar;
+    var nm = el("div", "as-mname");
+    nm.appendChild(el("b", null, user.name));
+    nm.appendChild(el("small", null, "Signed in with Discord"));
+    head.appendChild(img2); head.appendChild(nm);
+    var dl = el("a", "as-mi"); dl.href = DASH; dl.setAttribute("role", "menuitem");
+    dl.innerHTML = ICON_DASH + "<span>Dashboard</span>";
+    var lo = el("button", "as-mi danger"); lo.type = "button"; lo.setAttribute("role", "menuitem");
+    lo.innerHTML = ICON_OUT + "<span>Log out</span>";
+    lo.addEventListener("click", logout);
+    menu.appendChild(head); menu.appendChild(dl); menu.appendChild(lo);
+
+    btn.addEventListener("click", function(){
+      var open = menu.hidden;
+      menu.hidden = !open;
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    wrap.appendChild(btn); wrap.appendChild(menu);
+    slot.appendChild(wrap);
+    menuEl = menu; menuBtn = btn;
+
+    // bottom of the mobile menu
+    var row = el("div", "sn-user");
+    var img3 = el("img", "as-av"); img3.alt = ""; img3.width = 32; img3.height = 32; img3.src = user.avatar;
+    row.appendChild(img3); row.appendChild(el("b", null, user.name));
+    var out = el("button", "sn-logout");
+    out.type = "button";
+    out.innerHTML = ICON_OUT + "<span>Log out</span>";
+    out.addEventListener("click", logout);
+    foot.appendChild(row); foot.appendChild(out);
+  }
+
+  document.addEventListener("click", function(e){
+    if(menuEl && !menuEl.hidden && !menuEl.parentNode.contains(e.target)) closeMenu(false);
+  });
+  document.addEventListener("keydown", function(e){
+    if(e.key === "Escape" && menuEl && !menuEl.hidden){ closeMenu(true); }
+  });
+
+  function refresh(){
+    var token = getToken();
+    render();
+    if(!token) return;
+    fetch("https://discord.com/api/v10/users/@me", {headers: {Authorization: "Bearer " + token}})
+      .then(function(r){
+        if(r.status === 401){
+          try{ sessionStorage.removeItem("token"); }catch(e){}
+          setUser(null); render(); return null;
+        }
+        return r.ok ? r.json() : null;
+      })
+      .then(function(d){
+        if(!d || !d.id) return;
+        var u = {id: d.id, name: d.global_name || d.username || "Discord user", avatar: avatarOf(d)};
+        var old = getUser();
+        if(!old || old.id !== u.id || old.name !== u.name || old.avatar !== u.avatar){ setUser(u); render(); }
+      })
+      .catch(function(){});
+  }
+
+  window.asAuth = {render: render, refresh: refresh, logout: logout};
+  refresh();
+  }catch(e){ console.error("Login wiring failed:", e); }
+})();
 </script>
 </body></html>
