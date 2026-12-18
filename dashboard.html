@@ -233,7 +233,7 @@ html[data-theme="discord"] .console-bar span:first-child::before{content:"#";col
 #dash{width:100%;display:block;z-index:2}
 #dash [hidden]{display:none!important}
 #dash.authed{display:grid;grid-template-columns:300px minmax(0,1fr);align-content:stretch}
-#dash .side{position:sticky;top:var(--hdr,61px);align-self:start;max-height:calc(100dvh - var(--hdr,61px));overflow-y:auto;overflow-x:hidden;padding:16px 16px 24px;scrollbar-width:thin}
+#dash .side{position:sticky;top:var(--hdr,61px);align-self:start;max-height:calc(100dvh - var(--hdr,61px));overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:16px 16px 24px;scrollbar-width:thin}
 html[data-theme=discord] #dash.authed .side{background:var(--panel)}
 #dash .content{min-width:0;width:100%;max-width:760px;margin:0 auto;padding:24px 20px 40px}
 #dash.authed .content{margin:0;border:0;max-width:820px}
@@ -314,7 +314,7 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
   #dash.authed,html[data-theme=discord] #dash.authed{grid-template-columns:1fr;align-content:start;background:none;min-height:70vh}
   #dash .side{position:relative;top:auto;max-height:none;overflow:visible;z-index:5;border-bottom:1px solid var(--line);padding:14px 12px}
   #dash .rule{margin:14px -12px 10px}
-  #dash .group-list{position:absolute;left:12px;right:12px;margin-top:6px;padding:6px 6px 6px 18px;max-height:55vh;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.45);z-index:60}
+  #dash .group-list{position:absolute;left:12px;right:12px;margin-top:6px;padding:6px 6px 6px 18px;max-height:55vh;overflow-y:auto;overscroll-behavior:contain;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.45);z-index:60}
   #dash .content{padding:16px 12px 24px}
 }
 /* ===== Left menu: categories with their features below ===== */
@@ -416,7 +416,7 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
 .as-mi .as-av{width:28px;height:28px;font-size:13px;}
 .as-mi span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .as-mi:disabled{opacity:.6;cursor:not-allowed;}
-.as-srvmenu{min-width:260px;max-height:min(60vh,420px);overflow-y:auto;}
+.as-srvmenu{min-width:260px;max-height:min(60vh,420px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;}
 .as-srv-cur{display:flex;align-items:center;gap:10px;padding:10px;margin-bottom:4px;border-radius:6px;background:rgba(88,101,242,.22);}
 .as-srv-cur .as-mname{min-width:0;}
 .as-srvmenu .as-mname b{max-width:none;}
