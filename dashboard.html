@@ -297,6 +297,20 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
 #dash dialog::backdrop{background:rgba(0,0,0,.6)}
 #dash #askText{white-space:pre-line;margin:0}
 #dash #msg:empty{display:none}#dash #msg{background:var(--panel);border-left:3px solid var(--brand,var(--ok));padding:10px 14px;margin:0 0 16px}
+/* ===== Browse: pick Anti-Spam or CAPTCHA ===== */
+#dash button.back{display:inline-flex;align-items:center;gap:6px;width:auto;margin:0 0 6px -10px;padding:6px 10px;background:transparent;color:var(--muted);font-size:.875rem;font-weight:500}
+#dash button.back:hover{background:var(--panel-2);color:var(--text)}
+#dash .bf-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:12px;margin-top:4px}
+#dash .bf-card{display:flex;flex-direction:column;gap:8px;min-width:0;padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+@media (hover:hover){#dash .bf-card:hover{background:var(--panel-2)}}
+#dash .bf-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+#dash .bf-card h3{margin:0;font-size:1.25rem;line-height:1.3}
+#dash .bf-desc{flex:1;margin:0;color:var(--muted);font-size:.9375rem;line-height:1.55}
+#dash .bf-pill{flex:none;padding:2px 9px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.75rem;font-weight:600;white-space:nowrap}
+#dash .bf-pill.on{color:var(--ok);border-color:currentColor}
+#dash .bf-foot{margin-top:8px}
+#dash button.bf-open{width:100%;min-height:44px;padding:10px 14px;background:transparent;color:var(--text);border:1px solid var(--line);font-size:.9375rem;font-weight:600}
+#dash button.bf-open:hover{background:var(--panel-2)}
 @media (max-width:700px){
   #dash.authed,html[data-theme=discord] #dash.authed{grid-template-columns:1fr;align-content:start;background:none;min-height:70vh}
   #dash .side{position:relative;top:auto;max-height:none;overflow:visible;z-index:5;border-bottom:1px solid var(--line);padding:14px 12px}
@@ -360,6 +374,7 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
   <label class="server">Server <select id="guild"></select></label>
   <div id="menu" hidden>
     <div class="rule"></div>
+    <button type="button" class="quick item" data-panel="browse"><span>Browse features</span></button>
     <button type="button" class="quick item" data-panel="antispam"><span>Anti-Spam</span><span class="state" aria-hidden="true"></span></button>
     <button type="button" class="quick item" data-panel="captcha"><span>CAPTCHA</span><span class="state" aria-hidden="true"></span></button>
   </div>
@@ -370,6 +385,7 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
   <div id="intro"><h1>Dashboard</h1><p class="lead">Choose a server and set up its Antispam protection features.</p></div>
   <p id="msg" role="status"></p>
   <button id="login">Login with Discord</button>
+  <div id="browseForm"></div>
   <div id="form"></div>
   <div id="captchaForm"></div>
   <div id="linkForm"></div>
@@ -584,7 +600,8 @@ async function api(path, body){
   if(r.status===401){
     sessionStorage.removeItem("token");
     $("app").hidden = true; $("save").hidden = true; $("dash").classList.remove("authed");
-    $("form").innerHTML = ""; $("captchaForm").innerHTML = ""; $("linkForm").innerHTML = "";
+    $("form").innerHTML = ""; $("captchaForm").innerHTML = ""; $("linkForm").innerHTML = ""; $("browseForm").innerHTML = "";
+    asData = capData = linkData = null;
     $("intro").hidden = false; $("login").hidden = false;
     $("msg").textContent = data.error;
   }
@@ -605,7 +622,7 @@ const GROUPS = [["Mass mentions","mention_enabled",["mention_limit","Most mentio
  ["Sticker spam","sticker_enabled",["sticker_burst","Most stickers"],["sticker_seconds","Within seconds"]]];
 
 // Each menu item on the left shows one panel on the right.
-let current = "antispam";
+let current = "browse";
 const narrow = matchMedia("(max-width:700px)");
 function show(id){
   const panels = [...document.querySelectorAll(".panel")];
@@ -613,7 +630,8 @@ function show(id){
   // If that part isn't loaded (yet), show the first one that is, but remember what was asked for.
   if(panels.length && !panels.some(p => p.dataset.id === id)) id = panels[0].dataset.id;
   panels.forEach(p => p.hidden = p.dataset.id !== id);
-  const menuId = CAPTCHA_TABS.some(t => t[0] === id) ? "captcha" : "antispam";   // the other panels are tabs
+  $("save").hidden = id === "browse";   // nothing to save on the browse page
+  const menuId = id === "browse" ? "browse" : CAPTCHA_TABS.some(t => t[0] === id) ? "captcha" : "antispam";   // the other panels are tabs
   document.querySelectorAll("#menu [data-panel]").forEach(b => {
     const on = b.dataset.panel === menuId;
     b.classList.toggle("active", on);
@@ -640,8 +658,35 @@ $("app").addEventListener("click", e => {
   show(b.dataset.panel);
   if(narrow.matches) scrollTo(0,0);
 });
-const card = (title, body) => `<section class="card"><h3>${title}</h3>${body}</section>`;
+const card = (title, body, id="") => `<section class="card"${id ? ` id="${id}"` : ""}><h3>${title}</h3>${body}</section>`;
 const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+// --- Browse: pick Anti-Spam or CAPTCHA, each with a short description ---
+let asData = null, capData = null, linkData = null;
+const BACK = `<button type="button" class="back" data-tab="browse"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>All features</button>`;
+const MODULES = [
+  {id:"antispam", name:"Anti-Spam", ready:() => !!asData, on:() => asData.punishment !== "off" || asData.channels > 0,
+   desc:"Stops message floods and spam such as mass mentions, emoji spam, capitals, walls of text and sticker spam. Choose the punishment, who is exempt and when slowmode starts."},
+  {id:"captcha", name:"CAPTCHA", ready:() => !!capData, on:() => capData.enabled,
+   desc:"Makes new members prove they're human before they can join in. Choose the challenge, hide the server during raids with Lockdown, or verify on a private web page with Link mode."}
+];
+function drawBrowse(){
+  const ready = MODULES.filter(m => m.ready());
+  $("browseForm").innerHTML = !ready.length ? "" : `<div class="panel" data-id="browse" hidden>
+    <h2>Browse features</h2>
+    <p>Pick what you want to set up.</p>
+    <div class="bf-grid">${ready.map(m => `<article class="bf-card" data-open="${m.id}">
+      <div class="bf-top"><h3>${esc(m.name)}</h3><span class="bf-pill${m.on() ? " on" : ""}">${m.on() ? "On" : "Off"}</span></div>
+      <p class="bf-desc">${esc(m.desc)}</p>
+      <div class="bf-foot"><button type="button" class="bf-open" aria-label="Open ${esc(m.name)}">Open ${esc(m.name)}</button></div>
+    </article>`).join("")}</div>
+  </div>`;
+}
+$("browseForm").addEventListener("click", e => {
+  const card = e.target.closest("[data-open]");
+  if(card){ show(card.dataset.open); scrollTo(0,0); }
+});
+
 
 // --- CAPTCHA ---
 let capLoaded = {}, capEnabled = false;
@@ -682,23 +727,25 @@ function captchaTools(d){
 }
 
 function drawCaptcha(d){
+  capData = d;
   const s = d.settings, tools = captchaTools(d);
   const number = (k,t) => `<label>${t}<input type="number" data-c="${k}" value="${s[k]}" min="${d.ranges[k][0]}" max="${d.ranges[k][1]}"></label>`;
   const pick = (k,t) => `<label>${t}<select data-c="${k}">${d.choices[k].map(v => `<option value="${v}" ${v===s[k]?"selected":""}>${NAMES[v] || v}</option>`).join("")}</select></label>`;
   const toggle = (k,t) => `<label>${t}<input type="checkbox" data-c="${k}" ${s[k]?"checked":""}></label>`;
   const text = (k,t) => `<label class="stack">${t}<textarea data-c="${k}" maxlength="${d.message_max}" placeholder="Leave empty for the default. You can use {user} and {server}."></textarea></label>`;
-  $("captchaForm").innerHTML = `<div class="panel" data-id="captcha" hidden><h2>CAPTCHA</h2>${tabs("captcha")}
+  $("captchaForm").innerHTML = `<div class="panel" data-id="captcha" hidden>${BACK}<h2>CAPTCHA</h2>${tabs("captcha")}
   <p>Buttons act right away. Settings are applied when you press Save changes.</p>
   ${tools.top}
   ${card("Challenge", `${pick("challenge_type","Challenge")}${pick("difficulty","Difficulty")}${number("code_length","Code length")}${number("expiry_minutes","Challenge valid (minutes)")}${toggle("audio_option","Audio option")}${toggle("raid_mode_hard","Harder during raids")}`)}
   ${card("Protection", `${number("max_attempts","Wrong answers allowed (0 = no limit)")}${pick("fail_action","On too many fails")}${number("lockout_minutes","Lockout (minutes)")}${number("min_solve_seconds","Minimum solve seconds (0 = off)")}${number("kick_after_minutes","Kick unverified after minutes (0 = off)")}${number("new_account_days","Harder for accounts younger than (days)")}${toggle("reminder_dm","Reminder DM")}`)}
   ${card("Messages", `${text("success_message","Message after verifying")}${text("welcome_message","Welcome message in the CAPTCHA channel")}`)}
-  ${tools.bottom}</div>` + (tools.lockdown ? `<div class="panel" data-id="lockdown" hidden><h2>CAPTCHA</h2>${tabs("lockdown")}
+  ${tools.bottom}</div>` + (tools.lockdown ? `<div class="panel" data-id="lockdown" hidden>${BACK}<h2>CAPTCHA</h2>${tabs("lockdown")}
   <p>Mode 2 hides the server's channels until a member verifies. Buttons act right away.</p>${tools.lockdown}</div>` : "");
   // Set as a value, never as HTML, because admins type these.
   for(const k of ["success_message","welcome_message"]) document.querySelector(`[data-c="${k}"]`).value = s[k];
   capEnabled = d.enabled; capLoaded = capValues();
   $("save").hidden = false; $("menu").hidden = false;
+  drawBrowse();
   dot("captcha", capEnabled); show(current);
 }
 
@@ -767,13 +814,14 @@ let linkLoaded = {};
 const linkValues = () => Object.fromEntries([...document.querySelectorAll("[data-l]")].map(e =>
   [e.dataset.l, e.type==="checkbox" ? +e.checked : e.type==="number" ? (e.value === "" ? null : Number(e.value)) : e.value]));
 function drawLink(d){
+  linkData = d;
   const s = d.settings;
   const off = k => !d.fingerprint && ["alt_action","evader_action","retention_days","delete_on_leave","ban_retention_days"].includes(k) ? "disabled" : "";
   const number = (k,t) => `<label>${t}<input type="number" data-l="${k}" value="${s[k]}" min="${d.ranges[k][0]}" max="${d.ranges[k][1]}" ${off(k)}></label>`;
   const pick = (k,t) => `<label>${t}<select data-l="${k}" ${off(k)}>${d.choices[k].map(([v,n]) => `<option value="${v}" ${v===s[k]?"selected":""}>${n}</option>`).join("")}</select></label>`;
   const toggle = (k,t) => `<label>${t}<input type="checkbox" data-l="${k}" ${s[k]?"checked":""} ${off(k)}></label>`;
   const channels = `<option value="0">CAPTCHA log channel</option>` + d.channels.map(c => `<option value="${c.id}">#${esc(c.name)}</option>`).join("");
-  $("linkForm").innerHTML = `<div class="panel" data-id="link" hidden><h2>CAPTCHA</h2>${tabs("link")}
+  $("linkForm").innerHTML = `<div class="panel" data-id="link" hidden>${BACK}<h2>CAPTCHA</h2>${tabs("link")}
   <p>New members verify on a private web page instead of an image CAPTCHA. Buttons act right away. Settings are applied when you press Save changes.</p>`
   + card("Status", `<p class="note">Link mode is <b>${d.enabled ? "on" : "off"}</b> on this server.</p>
       <div class="row">${d.enabled ? btn("disable","Turn Link mode off") : btn("enable","Turn Link mode on")}</div>
@@ -802,6 +850,7 @@ function drawLink(d){
   if(where.selectedIndex < 0) where.value = "0";
   linkLoaded = linkValues();
   $("save").hidden = false; $("menu").hidden = false;
+  drawBrowse();
   show(current);
 }
 
@@ -858,9 +907,10 @@ const addRow = (id, act, field, list, first, text, extra="") =>
 const list = (items, act, field, none, extra="") => items.length
   ? `<div class="chips">${items.map(x => `<span>${esc(x.name)}${x.text ? `: ${esc(x.text)}` : ""} ${btn(act,"Remove",`data-field="${field}" data-value="${x.id}" data-name="${esc(x.name)}" aria-label="Remove ${esc(x.name)}" ${extra}`)}</span>`).join("")}</div>`
   : `<p class="note">${none}</p>`;
-const panel = (id, intro, body) => `<div class="panel" data-id="${id}" hidden><h2>Anti-Spam</h2>${tabs(id)}<p>${intro}</p>${body}</div>`;
+const panel = (id, intro, body) => `<div class="panel" data-id="${id}" hidden>${BACK}<h2>Anti-Spam</h2>${tabs(id)}<p>${intro}</p>${body}</div>`;
 
 function draw(d){
+  asData = d;
   const f = d.filters, r = d.ranges, m = d.manage;
   const server = d.punishment !== "off";
   const on = server || d.channels > 0;
@@ -869,7 +919,7 @@ function draw(d){
 
   const general = card("General", `<label>Punishment (server-wide)<select data-k="punishment">${["off",...PUNISH].map(p=>`<option ${p===d.punishment?"selected":""}>${p}</option>`).join("")}</select></label>
     ${num("timeout_minutes","Timeout minutes",d.timeout_minutes,[1,40320])}
-    ${num("limit","Messages allowed",d.limit,r.limit)}${num("window","Within seconds",d.window,r.window)}`);
+    ${num("limit","Messages allowed",d.limit,r.limit)}${num("window","Within seconds",d.window,r.window)}`, "c-general");
   const status = `<p class="note">Anti-Spam is <b>${on ? "on" : "off"}</b> on this server${d.channels && !server ? ` (in ${d.channels} channel${d.channels>1?"s":""} only)` : ""}.</p>`;
   let protection = card("Status", status + (m && m.warnings.length ? `<p class="note">Needs attention:\n${esc(m.warnings.join("\n"))}</p>` : "")) + general;
   let extra = "";
@@ -880,19 +930,19 @@ function draw(d){
           : `<label>Channel<select id="chSetup">${options(m.setup_channels,"Choose a channel")}</select></label>
              <label>Punishment<select id="chPunish">${PUNISH.map(p=>`<option>${p}</option>`).join("")}</select></label>
              <label>Timeout minutes<input type="number" id="chMinutes" value="10080" min="1" max="40320" disabled></label>
-             <div class="row">${btn("channel_on","Turn on for this channel")}</div>`}`)
-      + card("Log channel", `<div class="row"><select id="asLog" aria-label="Anti-Spam log channel"><option value="0">No log channel</option>${m.log_channels.map(c=>`<option value="${c.id}" ${c.id===m.log_channel_id?"selected":""}>${esc(c.name)}</option>`).join("")}</select>${btn("log_set","Set",`data-field="channel_id" data-from="asLog"`)}</div>`);
+             <div class="row">${btn("channel_on","Turn on for this channel")}</div>`}`, "c-channel")
+      + card("Log channel", `<div class="row"><select id="asLog" aria-label="Anti-Spam log channel"><option value="0">No log channel</option>${m.log_channels.map(c=>`<option value="${c.id}" ${c.id===m.log_channel_id?"selected":""}>${esc(c.name)}</option>`).join("")}</select>${btn("log_set","Set",`data-field="channel_id" data-from="asLog"`)}</div>`, "c-log");
   }
 
   const dryNoLog = m && m.log_channel_id === "0" && GROUPS.some(([,key]) => f[key] && f[key.replace("_enabled","_dry")]);
   const filters = needsOn
     + (dryNoLog ? `<p class="note"><b>A filter is in dry run but there is no log channel,</b> so you won't see what it catches.</p>` : "")
-    + (m ? `<div class="row">${btn("dry_all","All in dry run")}${btn("dry_none","All live")}</div>` : "")
+    + (m ? `<div class="row" id="c-dry">${btn("dry_all","All in dry run")}${btn("dry_none","All live")}</div>` : "")
     + GROUPS.map(([name,key,...nums])=>{
         const dry = key.replace("_enabled","_dry");
         return card(name, `<label>Enabled<input type="checkbox" data-k="${key}" aria-label="Enable ${name}" ${f[key]?"checked":""}></label>
           <label>Dry run (only log it)<input type="checkbox" data-k="${dry}" aria-label="Dry run ${name}" ${f[dry]?"checked":""}></label>
-          ${nums.map(([k,t])=>num(k,t,f[k],r[k])).join("")}`);
+          ${nums.map(([k,t])=>num(k,t,f[k],r[k])).join("")}`, "f-"+key);
       }).join("");
 
   if(m){
@@ -929,6 +979,7 @@ function draw(d){
   if($("chPunish")) $("chPunish").onchange = () => { $("chMinutes").disabled = $("chPunish").value !== "timeout"; };
   if($("exFilter")) $("exFilter").onchange = () => { exFilter = $("exFilter").value; redraw(d); };
   loaded = values(); slowLoaded = slowValues(); $("save").hidden = false; $("menu").hidden = false;
+  drawBrowse();
   dot("antispam", on); show(current);
 }
 
@@ -995,7 +1046,7 @@ const values = () => Object.fromEntries([...document.querySelectorAll("[data-k]"
 
 async function load(){
   const id = $("guild").value;
-  $("form").innerHTML = ""; $("captchaForm").innerHTML = ""; $("linkForm").innerHTML = ""; $("save").hidden = true; $("msg").textContent = "Loading…";
+  $("form").innerHTML = ""; $("captchaForm").innerHTML = ""; $("linkForm").innerHTML = ""; $("browseForm").innerHTML = ""; asData = capData = linkData = null; $("save").hidden = true; $("msg").textContent = "Loading…";
   exFilter = "mentions"; found = []; found_q = "";
   dot("antispam", false); dot("captcha", false);
   const errors = [];
