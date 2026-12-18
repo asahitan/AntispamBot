@@ -318,6 +318,55 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
   #dash .group-list{position:absolute;left:12px;right:12px;margin-top:6px;padding:6px 6px 6px 18px;max-height:55vh;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.45);z-index:60}
   #dash .content{padding:16px 12px 24px}
 }
+/* ===== Left menu: categories with their features below ===== */
+#dash .side .cat-btn{margin-top:10px;font-weight:600;color:var(--text)}
+#dash .side .cat-btn:first-child{margin-top:0}
+#dash .cat-btn .caret{flex:none;transition:transform .15s}
+#dash .side .cat-btn.active{background:var(--panel-2);border-color:rgba(88,101,242,.65)}
+#dash .side .cat-btn.has-active{background:var(--panel-2)}
+#dash .cat-list{display:flex;flex-direction:column;gap:4px;margin:6px 0 4px 10px;padding-left:10px;border-left:1px solid var(--line)}
+#dash .cat-empty{color:var(--muted);font-size:.875rem;line-height:1.45;margin:4px 6px 6px}
+#dash .side .cat-list .quick.item{margin-top:0}
+/* ===== Responsive: the layout follows the screen width ===== */
+#dash.authed .content{max-width:min(980px,100%)}
+#dash select,#dash input[type=text],#dash textarea{min-width:0}
+#dash label>*:first-child:not(input):not(select):not(span){min-width:0}
+#dash h2,#dash h3,#dash .note,#dash .chips span,#dash .bf-desc{overflow-wrap:anywhere}
+#dash #save{bottom:max(12px,env(safe-area-inset-bottom))}
+@media (max-width:1100px){
+  #dash.authed{grid-template-columns:250px minmax(0,1fr)}
+  #dash.authed{background:linear-gradient(90deg,transparent 249px,var(--line) 249px,var(--line) 250px,transparent 250px)}
+  html[data-theme=discord] #dash.authed{background:linear-gradient(90deg,var(--panel) 249px,#1E1F22 249px,#1E1F22 250px,transparent 250px)}
+  #dash .side{padding:14px 12px 20px}
+  #dash .content{padding:20px 16px 32px}
+}
+@media (max-width:700px){
+  #dash.authed,html[data-theme=discord] #dash.authed{grid-template-columns:1fr;background:none}
+  #dash.authed .content{max-width:100%}
+  #dash .side .cat-btn,#dash .side .cat-list .item{min-height:44px}
+  #dash .cat-list{margin-left:6px}
+  #dash .tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin}
+  #dash .tabs button{flex:none;white-space:nowrap}
+  #dash .card{padding:4px 12px}
+}
+@media (max-width:420px){
+  #dash .content{padding:14px 10px 24px}
+  #dash .side-title{font-size:20px}
+  #dash .row{gap:6px}
+  #dash .row>button{flex:1 1 auto}
+  #dash .row select,#dash .row input[type=text]{flex-basis:100%}
+  #dash .bf-card{padding:14px}
+  #dash dialog{padding:12px}
+}
+@media (pointer:coarse){
+  #dash button.small,#dash .tabs button{min-height:44px}
+  #dash .chips span{min-height:44px}
+}
+@media (min-width:1500px){
+  #dash.authed{grid-template-columns:320px minmax(0,1fr)}
+  #dash.authed{background:linear-gradient(90deg,transparent 319px,var(--line) 319px,var(--line) 320px,transparent 320px)}
+  html[data-theme=discord] #dash.authed{background:linear-gradient(90deg,var(--panel) 319px,#1E1F22 319px,#1E1F22 320px,transparent 320px)}
+}
 </style></head><body>
 <header class="site-header">
   <div class="nav">
@@ -374,9 +423,18 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
   <label class="server">Server <select id="guild"></select></label>
   <div id="menu" hidden>
     <div class="rule"></div>
-    <button type="button" class="quick item" data-panel="browse"><span>Browse features</span></button>
-    <button type="button" class="quick item" data-panel="antispam"><span>Anti-Spam</span><span class="state" aria-hidden="true"></span></button>
-    <button type="button" class="quick item" data-panel="captcha"><span>CAPTCHA</span><span class="state" aria-hidden="true"></span></button>
+    <nav aria-label="Feature categories">
+      <button type="button" class="group-btn cat-btn" data-cat="protection" aria-expanded="true" aria-controls="cat-protection"><span>Protection</span><svg class="caret" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 7 4 16h16z"/></svg></button>
+      <div class="cat-list" id="cat-protection">
+        <button type="button" class="quick item" data-panel="antispam"><span>Anti-Spam</span><span class="state" aria-hidden="true"></span></button>
+        <button type="button" class="quick item" data-panel="captcha"><span>CAPTCHA</span><span class="state" aria-hidden="true"></span></button>
+        <button type="button" class="quick item" data-panel="words"><span>Filter Words</span><span class="state" aria-hidden="true"></span></button>
+      </div>
+      <button type="button" class="group-btn cat-btn" data-cat="members" aria-expanded="false" aria-controls="cat-members"><span>Members &amp; roles</span><svg class="caret" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 7 4 16h16z"/></svg></button>
+      <div class="cat-list" id="cat-members" hidden><p class="cat-empty">Nothing here is on the website yet. Use /configure in Discord.</p></div>
+      <button type="button" class="group-btn cat-btn" data-cat="server" aria-expanded="false" aria-controls="cat-server"><span>Server &amp; staff</span><svg class="caret" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 7 4 16h16z"/></svg></button>
+      <div class="cat-list" id="cat-server" hidden><p class="cat-empty">Nothing here is on the website yet. Use /configure in Discord.</p></div>
+    </nav>
   </div>
   <div class="rule"></div>
   <button type="button" id="logout">Log out</button>
@@ -389,6 +447,7 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
   <div id="form"></div>
   <div id="captchaForm"></div>
   <div id="linkForm"></div>
+  <div id="wordsForm"></div>
   <button id="save" hidden>Save changes</button>
   <dialog id="ask"><p id="askText"></p><div class="row"><button type="button" id="askYes" class="small">Continue</button><button type="button" id="askNo" class="small">Cancel</button></div></dialog>
 </div>
@@ -600,8 +659,8 @@ async function api(path, body){
   if(r.status===401){
     sessionStorage.removeItem("token");
     $("app").hidden = true; $("save").hidden = true; $("dash").classList.remove("authed");
-    $("form").innerHTML = ""; $("captchaForm").innerHTML = ""; $("linkForm").innerHTML = ""; $("browseForm").innerHTML = "";
-    asData = capData = linkData = null;
+    $("form").innerHTML = ""; $("captchaForm").innerHTML = ""; $("linkForm").innerHTML = ""; $("browseForm").innerHTML = ""; $("wordsForm").innerHTML = "";
+    asData = capData = linkData = wordsData = null;
     $("intro").hidden = false; $("login").hidden = false;
     $("msg").textContent = data.error;
   }
@@ -630,13 +689,45 @@ function show(id){
   // If that part isn't loaded (yet), show the first one that is, but remember what was asked for.
   if(panels.length && !panels.some(p => p.dataset.id === id)) id = panels[0].dataset.id;
   panels.forEach(p => p.hidden = p.dataset.id !== id);
-  $("save").hidden = id === "browse";   // nothing to save on the browse page
-  const menuId = id === "browse" ? "browse" : CAPTCHA_TABS.some(t => t[0] === id) ? "captcha" : "antispam";   // the other panels are tabs
+  $("save").hidden = !panels.length || id === "browse" || id === "words";   // nothing to save on these pages
+  const menuId = menuIdOf(id);
+  const owner = CATS.find(c => c.items.includes(menuId));
+  if(owner && !narrow.matches) openCats.add(owner.id);   // show the feature inside its open category
+  syncTree(menuId);
   document.querySelectorAll("#menu [data-panel]").forEach(b => {
     const on = b.dataset.panel === menuId;
     b.classList.toggle("active", on);
     on ? b.setAttribute("aria-current","true") : b.removeAttribute("aria-current");
   });
+}
+// The left menu: categories like /configure, each with its features below. Only Protection has pages here so far.
+const CATS = [
+  {id:"protection", name:"Protection", items:["antispam","captcha","words"],
+   intro:"Features that keep spam, bad words and unverified members out."},
+  {id:"members", name:"Members & roles", items:[], intro:"Features for members and their roles."},
+  {id:"server", name:"Server & staff", items:[], intro:"Features for the server itself and its staff."}];
+const FEATURE_NAMES = {antispam:"Anti-Spam", captcha:"CAPTCHA", words:"Filter Words"};
+const openCats = new Set(["protection"]);
+let browseCat = "protection";
+const menuIdOf = id => id === "browse" ? "browse" : CAPTCHA_TABS.some(t => t[0] === id) ? "captcha" : id === "words" ? "words" : "antispam";   // the other panels are tabs
+function syncTree(menuId){
+  for(const c of CATS){
+    const btn = document.querySelector(`.cat-btn[data-cat="${c.id}"]`), list = $("cat-" + c.id), open = openCats.has(c.id);
+    if(!btn || !list) continue;
+    btn.setAttribute("aria-expanded", String(open));
+    list.hidden = !open;
+    const here = c.items.includes(menuId);
+    btn.classList.toggle("active", menuId === "browse" && browseCat === c.id);
+    btn.classList.toggle("has-active", here);
+    // On a phone the list is closed after a choice, so the button says where you are.
+    btn.firstElementChild.textContent = narrow.matches && here && !open ? `${c.name}: ${FEATURE_NAMES[menuId]}` : c.name;
+  }
+}
+function setBrowse(cat){
+  browseCat = cat;
+  drawBrowse();
+  show("browse");
+  scrollTo(0,0);
 }
 function dot(id, on){
   const b = document.querySelector(`#menu [data-panel="${id}"]`);
@@ -650,31 +741,46 @@ const tabs = active => `<div class="tabs">${(CAPTCHA_TABS.some(t => t[0] === act
   `<button type="button" data-tab="${id}" ${id===active?'aria-current="true"':""}>${name}</button>`).join("")}</div>`;
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-tab]");
-  if(b){ show(b.dataset.tab); scrollTo(0,0); }
+  if(!b) return;
+  if(b.dataset.tab === "browse"){ const c = CATS.find(c => c.items.includes(menuIdOf(current))); setBrowse(c ? c.id : browseCat); }
+  else{ show(b.dataset.tab); scrollTo(0,0); }
 });
 $("app").addEventListener("click", e => {
+  const cat = e.target.closest("[data-cat]");
+  if(cat){
+    const id = cat.dataset.cat;
+    if(openCats.has(id)) openCats.delete(id); else openCats.add(id);
+    if(openCats.has(id)) setBrowse(id); else syncTree(menuIdOf(current));   // opening a category shows what is in it
+    return;
+  }
   const b = e.target.closest("[data-panel]");
   if(!b) return;
+  if(narrow.matches) openCats.clear();   // a phone has little room, so the list closes after a choice
   show(b.dataset.panel);
   if(narrow.matches) scrollTo(0,0);
 });
+narrow.addEventListener?.("change", () => { if(!narrow.matches) openCats.add(browseCat); show(current); });
 const card = (title, body, id="") => `<section class="card"${id ? ` id="${id}"` : ""}><h3>${title}</h3>${body}</section>`;
 const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 // --- Browse: pick Anti-Spam or CAPTCHA, each with a short description ---
-let asData = null, capData = null, linkData = null;
-const BACK = `<button type="button" class="back" data-tab="browse"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>All features</button>`;
+let asData = null, capData = null, linkData = null, wordsData = null;
+const BACK = `<button type="button" class="back" data-tab="browse"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>Protection</button>`;
 const MODULES = [
   {id:"antispam", name:"Anti-Spam", ready:() => !!asData, on:() => asData.punishment !== "off" || asData.channels > 0,
    desc:"Stops message floods and spam such as mass mentions, emoji spam, capitals, walls of text and sticker spam. Choose the punishment, who is exempt and when slowmode starts."},
   {id:"captcha", name:"CAPTCHA", ready:() => !!capData, on:() => capData.enabled,
-   desc:"Makes new members prove they're human before they can join in. Choose the challenge, hide the server during raids with Lockdown, or verify on a private web page with Link mode."}
+   desc:"Makes new members prove they're human before they can join in. Choose the challenge, hide the server during raids with Lockdown, or verify on a private web page with Link mode."},
+  {id:"words", name:"Filter Words", ready:() => !!wordsData, on:() => wordsData.words.length > 0,
+   desc:"Deletes messages that contain words or phrases you choose. Pick a log channel and whitelist the members and roles that may use them."}
 ];
 function drawBrowse(){
-  const ready = MODULES.filter(m => m.ready());
-  $("browseForm").innerHTML = !ready.length ? "" : `<div class="panel" data-id="browse" hidden>
-    <h2>Browse features</h2>
-    <p>Pick what you want to set up.</p>
+  const cat = CATS.find(c => c.id === browseCat) || CATS[0];
+  const ready = MODULES.filter(m => cat.items.includes(m.id) && m.ready());
+  const loadedAny = MODULES.some(m => m.ready());
+  $("browseForm").innerHTML = !loadedAny ? "" : `<div class="panel" data-id="browse" hidden>
+    <h2>${esc(cat.name)}</h2>
+    <p>${esc(cat.intro)}${cat.items.length ? " Pick what you want to set up." : " Nothing from this group is on the website yet, so use /configure in Discord for now."}</p>
     <div class="bf-grid">${ready.map(m => `<article class="bf-card" data-open="${m.id}">
       <div class="bf-top"><h3>${esc(m.name)}</h3><span class="bf-pill${m.on() ? " on" : ""}">${m.on() ? "On" : "Off"}</span></div>
       <p class="bf-desc">${esc(m.desc)}</p>
@@ -895,6 +1001,62 @@ $("linkForm").addEventListener("click", async e => {
   scrollTo(0,0);
 });
 
+// --- Filter Words: every button acts right away, so nothing here waits for "Save changes" ---
+let wFound = [], wQuery = "";
+function drawWords(d){
+  wordsData = d;
+  const typed = $("wordInput") ? $("wordInput").value : "";
+  $("wordsForm").innerHTML = `<div class="panel" data-id="words" hidden>${BACK}<h2>Filter Words</h2>
+  <p>Messages that contain a filtered word are deleted. Members and roles on the whitelist are skipped. Buttons act right away.</p>`
+  + (d.warnings.length ? card("Needs attention", `<p class="note">${esc(d.warnings.join("\n"))}</p>`) : "")
+  + card(`Filtered words (${d.words.length})`, `<p class="note">A message is caught when it contains the word or phrase anywhere, in any letter case.</p>
+      <div class="row"><input type="text" id="wordInput" maxlength="${d.word_max}" placeholder="Word or phrase" aria-label="Word or phrase">${btn("word_add","Add")}</div>
+      ${d.words.length ? `<div class="chips">${d.words.map(w => `<span>${esc(w)} ${btn("word_remove","Remove",`data-word="${esc(w)}" aria-label="Remove ${esc(w)}"`)}</span>`).join("")}</div>` : `<p class="note">No words are filtered yet.</p>`}`)
+  + card("Log channel", `<div class="row"><select id="wLog" aria-label="Filtered word log channel"><option value="0">No log channel</option>${d.log_channels.map(c=>`<option value="${c.id}" ${c.id===d.log_channel_id?"selected":""}>${esc(c.name)}</option>`).join("")}</select>${btn("log_set","Set",`data-field="channel_id" data-from="wLog"`)}</div>`)
+  + card("Whitelisted roles", `${list(d.white_roles,"white_role_remove","role_id","No whitelisted roles.")}
+      ${addRow("wRole","white_role_add","role_id",d.roles,"Choose a role","Add")}`)
+  + card("Whitelisted members", `${list(d.white_members,"white_user_remove","member_id","No whitelisted members.")}
+      <div class="row"><input type="text" id="wMember" maxlength="100" placeholder="Name or member ID" aria-label="Find a member" value="${esc(wQuery)}">${btn("member_search","Find")}</div>
+      ${wFound.length ? `<div class="chips">${wFound.map(x=>`<span>${esc(x.name)} ${btn("white_user_add","Add",`data-field="member_id" data-value="${x.id}" aria-label="Add ${esc(x.name)}"`)}</span>`).join("")}</div>` : ""}`)
+  + `</div>`;
+  $("wordInput").value = typed;   // set as a value, never as HTML
+  dot("words", d.words.length > 0);
+  $("menu").hidden = false; drawBrowse(); show(current);
+}
+$("wordsForm").addEventListener("keydown", e => {
+  if(e.key !== "Enter") return;
+  const act = e.target.id === "wordInput" ? "word_add" : e.target.id === "wMember" ? "member_search" : "";
+  if(act){ e.preventDefault(); $("wordsForm").querySelector(`[data-act="${act}"]`).click(); }
+});
+$("wordsForm").addEventListener("click", async e => {
+  const b = e.target.closest("[data-act]");
+  if(!b || working) return;
+  const id = $("guild").value, path = `/api/dash/words/${id}`;
+  const act = b.dataset.act, body = {action:act};
+  if(b.dataset.field) body[b.dataset.field] = b.dataset.from ? $(b.dataset.from).value : b.dataset.value;
+  if(act.startsWith("word_")) body.word = b.dataset.word !== undefined ? b.dataset.word : $("wordInput").value;
+  if(act === "member_search") body.query = $("wMember").value;
+  if(b.dataset.from && act !== "log_set" && $(b.dataset.from).value === ""){ $("msg").textContent = "Pick something from the list first."; scrollTo(0,0); return; }
+  working = true; $("guild").disabled = true; $("msg").textContent = "Working…";
+  let top = true;
+  try{
+    if(act === "word_remove" && !await ask(`Stop filtering "${body.word}"?`)){ $("msg").textContent = "Nothing was changed."; return; }
+    const r = await api(path + "/action", body);
+    if(act === "member_search"){ wFound = r.found; wQuery = body.query; drawWords(await api(path)); top = !wFound.length; }
+    else{
+      if(act === "white_user_add"){ wFound = []; wQuery = ""; }
+      if(act === "word_add") $("wordInput").value = "";
+      drawWords(r.state);
+    }
+    $("msg").textContent = r.message;
+  }catch(err){
+    $("msg").textContent = err instanceof TypeError ? "Can't reach the bot right now." : err.message;
+  }finally{
+    working = false; $("guild").disabled = false;
+    if(top) scrollTo(0,0);
+  }
+});
+
 // Only values the person changed are sent, so changes made in /configure meanwhile are not overwritten.
 const num = (k,text,v,r) => `<label>${text}<input type="number" data-k="${k}" value="${v}" min="${r[0]}" max="${r[1]}"></label>`;
 const PUNISH = ["delete","warn","timeout","kick","ban"];
@@ -1046,12 +1208,12 @@ const values = () => Object.fromEntries([...document.querySelectorAll("[data-k]"
 
 async function load(){
   const id = $("guild").value;
-  $("form").innerHTML = ""; $("captchaForm").innerHTML = ""; $("linkForm").innerHTML = ""; $("browseForm").innerHTML = ""; asData = capData = linkData = null; $("save").hidden = true; $("msg").textContent = "Loading…";
-  exFilter = "mentions"; found = []; found_q = "";
-  dot("antispam", false); dot("captcha", false);
+  $("form").innerHTML = ""; $("captchaForm").innerHTML = ""; $("linkForm").innerHTML = ""; $("browseForm").innerHTML = ""; $("wordsForm").innerHTML = ""; asData = capData = linkData = wordsData = null; $("save").hidden = true; $("msg").textContent = "Loading…";
+  exFilter = "mentions"; found = []; found_q = ""; wFound = []; wQuery = "";
+  dot("antispam", false); dot("captcha", false); dot("words", false);
   const errors = [];
   // Loaded separately, so a problem with one page doesn't hide the other.
-  await Promise.all([["antispam",draw,"Anti-Spam"],["captcha",drawCaptcha,"CAPTCHA"],["link",drawLink,"Link mode"]].map(async ([part,render,name]) => {
+  await Promise.all([["antispam",draw,"Anti-Spam"],["captcha",drawCaptcha,"CAPTCHA"],["link",drawLink,"Link mode"],["words",drawWords,"Filter Words"]].map(async ([part,render,name]) => {
     try{ const d = await api(`/api/dash/${part}/${id}`);
       if(id===$("guild").value) render(d);
     }catch(e){ errors.push(e instanceof TypeError ? `${name}: can't reach the bot right now.` : `${name}: ${e.message}`); }
