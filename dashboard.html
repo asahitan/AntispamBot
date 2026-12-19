@@ -516,45 +516,49 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
 @media (max-width:420px){#dash .row>.ms{flex-basis:100%}#dash label>.ms{max-width:100%;flex-basis:100%}}
 </style>
 <style id="as-compact-css">
-/* ===== Compact sizes (closer to Carl-bot): the dashboard no longer grows with the screen ===== */
-#dash .content{font-size:15px;line-height:1.5}
-#dash h1{font-size:clamp(28px,4.4vw,36px)}
-#dash .panel h2{font-size:clamp(24px,3.4vw,32px)}
-#dash .card h3{font-size:16px;margin:10px 0}
-#dash .bf-card h3{font-size:18px}
-#dash .side-title{font-size:20px}
-#dash .server{font-size:13px}
-#dash table{font-size:14px}
-#dash .card{padding:4px 16px;margin:10px 0}
-#dash .panel>p{margin:8px 0 14px}
-#dash .note{margin:8px 0}
-#dash label{gap:10px;margin:10px 0}
-#dash .row{margin:10px 0}
-#dash input,#dash select{font-size:15px;padding:7px 10px}
-#dash input[type=text],#dash textarea{font-size:15px;padding:7px 10px}
-#dash input[type=number]{width:88px}
-#dash button{font-size:15px;font-weight:600;padding:10px 18px}
-#dash button.small{font-size:13px;padding:7px 12px}
-#dash .tabs button{font-size:14px;padding:7px 12px}
-@media (pointer:coarse){#dash button.small,#dash .tabs button{min-height:40px}#dash .chips span{min-height:40px}}
+/* ===== Compact sizes (same scale as Carl-bot): the dashboard does not grow with the screen ===== */
+#dash .content{font-size:14px;line-height:1.5}
+#dash h1{font-size:clamp(26px,4vw,32px)}
+#dash .panel h2{font-size:clamp(22px,3vw,28px)}
+#dash .card h3{font-size:15px;margin:8px 0}
+#dash .bf-card h3{font-size:16px}
+#dash .side-title{font-size:18px}
+#dash .server{font-size:12px}
+#dash table{font-size:13px}
+#dash .card{padding:2px 14px;margin:8px 0}
+#dash .panel>p{margin:6px 0 12px}
+#dash .note{margin:6px 0}
+#dash label{gap:8px;margin:8px 0}
+#dash .row{margin:8px 0}
+#dash input,#dash select{font-size:14px;padding:6px 10px}
+#dash input[type=text],#dash textarea{font-size:14px;padding:6px 10px}
+#dash input[type=number]{width:80px}
+#dash button{font-size:14px;font-weight:600;padding:9px 16px}
+#dash button.small{font-size:12.5px;padding:6px 11px}
+#dash .tabs button{font-size:13px;padding:6px 10px}
+#dash .side button{font-size:14px;padding:8px 12px}
+@media (pointer:coarse){#dash button.small,#dash .tabs button{min-height:38px}#dash .chips span{min-height:38px}}
 /* pickers */
-#dash .ms{margin:8px 0}
-#dash .ms-box{min-height:46px;padding:6px 36px 6px 8px;gap:6px;font-size:15px}
-#dash .ms-chip{min-height:28px;border-width:1px;border-radius:6px}
-#dash .ms-x{padding:0 9px;border-right-width:1px;font-size:1rem}
-#dash .ms-tag{padding:0 10px;font-size:15px}
-#dash .ms .ms-input{padding:4px 6px;font-size:15px;line-height:1.4}
-#dash .ms-caret{top:20px;right:12px;border-width:6px 5px 0}
-#dash .ms-chip.role{min-height:28px;padding:2px 12px 2px 3px;gap:6px;border-width:1.5px}
-#dash .ms-chip.role .ms-x{width:20px;height:20px}
-#dash .ms-chip.role .ms-x .xx{font-size:.9rem}
-#dash .ms-opt{min-height:42px;padding:9px 14px;font-size:15px}
-#dash .ms-opt::after{font-size:13px}
-#dash .ms[data-kind=user] .ms-opt:not(.on):not(.hl)::after{padding:5px 12px;font-size:13px}
-#dash .ms-grp{padding:9px 14px;font-size:14px}
-#dash .ms-none{padding:10px 14px}
-#dash .ms-find>button{min-height:46px}
+#dash .ms{margin:6px 0}
+#dash .ms-box{min-height:42px;padding:5px 34px 5px 8px;gap:6px;font-size:14px}
+#dash .ms-chip{min-height:26px;border-width:1px;border-radius:6px}
+#dash .ms-x{padding:0 8px;border-right-width:1px;font-size:.95rem}
+#dash .ms-tag{padding:0 9px;font-size:14px}
+#dash .ms .ms-input{padding:3px 6px;font-size:14px;line-height:1.4}
+#dash .ms-caret{top:18px;right:12px;border-width:6px 5px 0}
+#dash .ms-chip.role{min-height:26px;padding:2px 11px 2px 3px;gap:6px;border-width:1.5px}
+#dash .ms-chip.role .ms-x{width:18px;height:18px}
+#dash .ms-chip.role .ms-x .xx{font-size:.85rem}
+#dash .ms-opt{min-height:38px;padding:8px 12px;font-size:14px}
+#dash .ms-opt::after{font-size:12px}
+#dash .ms[data-kind=user] .ms-opt:not(.on):not(.hl)::after{padding:4px 11px;font-size:12px}
+#dash .ms-grp{padding:8px 12px;font-size:13px}
+#dash .ms-none{padding:9px 12px}
+/* the Add / Find button stays next to its box, also on phones */
+#dash .ms-find{gap:6px}
 #dash .ms-find .ms{margin:0}
+#dash .ms-find>button{flex:none;min-height:42px}
+@media (max-width:420px){#dash .ms-find{flex-wrap:nowrap}#dash .ms-find .ms{flex:1 1 0;min-width:0}#dash .ms-find>button{flex:none;min-height:42px}}
 </style>
 </head><body>
 <header class="site-header">
@@ -1458,6 +1462,7 @@ function wireActions(form, path, redraw, extra){
         body.confirm = true;
       }
       const r = await api(url + "/action", body);
+      if(act === "filter_add" && $("nLink")) $("nLink").value = "";   // added: empty the box (a failed add throws above and keeps the text)
       if(act === "member_search"){ extra.found(r.found, body.query); redraw(await api(url)); top = !r.found.length; }
       else{ if(act === "white_user_add") extra.found([], ""); redraw(r.state); }
       $("msg").textContent = r.message;
