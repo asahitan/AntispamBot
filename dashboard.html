@@ -515,6 +515,47 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
 #dash .ms.open .ms-chip.role .ms-x .xx,#dash .ms-chip.role:hover .ms-x .xx,#dash .ms-chip.role .ms-x:focus-visible .xx{display:block}
 @media (max-width:420px){#dash .row>.ms{flex-basis:100%}#dash label>.ms{max-width:100%;flex-basis:100%}}
 </style>
+<style id="as-compact-css">
+/* ===== Compact sizes (closer to Carl-bot): the dashboard no longer grows with the screen ===== */
+#dash .content{font-size:15px;line-height:1.5}
+#dash h1{font-size:clamp(28px,4.4vw,36px)}
+#dash .panel h2{font-size:clamp(24px,3.4vw,32px)}
+#dash .card h3{font-size:16px;margin:10px 0}
+#dash .bf-card h3{font-size:18px}
+#dash .side-title{font-size:20px}
+#dash .server{font-size:13px}
+#dash table{font-size:14px}
+#dash .card{padding:4px 16px;margin:10px 0}
+#dash .panel>p{margin:8px 0 14px}
+#dash .note{margin:8px 0}
+#dash label{gap:10px;margin:10px 0}
+#dash .row{margin:10px 0}
+#dash input,#dash select{font-size:15px;padding:7px 10px}
+#dash input[type=text],#dash textarea{font-size:15px;padding:7px 10px}
+#dash input[type=number]{width:88px}
+#dash button{font-size:15px;font-weight:600;padding:10px 18px}
+#dash button.small{font-size:13px;padding:7px 12px}
+#dash .tabs button{font-size:14px;padding:7px 12px}
+@media (pointer:coarse){#dash button.small,#dash .tabs button{min-height:40px}#dash .chips span{min-height:40px}}
+/* pickers */
+#dash .ms{margin:8px 0}
+#dash .ms-box{min-height:46px;padding:6px 36px 6px 8px;gap:6px;font-size:15px}
+#dash .ms-chip{min-height:28px;border-width:1px;border-radius:6px}
+#dash .ms-x{padding:0 9px;border-right-width:1px;font-size:1rem}
+#dash .ms-tag{padding:0 10px;font-size:15px}
+#dash .ms .ms-input{padding:4px 6px;font-size:15px;line-height:1.4}
+#dash .ms-caret{top:20px;right:12px;border-width:6px 5px 0}
+#dash .ms-chip.role{min-height:28px;padding:2px 12px 2px 3px;gap:6px;border-width:1.5px}
+#dash .ms-chip.role .ms-x{width:20px;height:20px}
+#dash .ms-chip.role .ms-x .xx{font-size:.9rem}
+#dash .ms-opt{min-height:42px;padding:9px 14px;font-size:15px}
+#dash .ms-opt::after{font-size:13px}
+#dash .ms[data-kind=user] .ms-opt:not(.on):not(.hl)::after{padding:5px 12px;font-size:13px}
+#dash .ms-grp{padding:9px 14px;font-size:14px}
+#dash .ms-none{padding:10px 14px}
+#dash .ms-find>button{min-height:46px}
+#dash .ms-find .ms{margin:0}
+</style>
 </head><body>
 <header class="site-header">
   <div class="nav">
@@ -2043,6 +2084,7 @@ if(token){
     var channel = /chan|log/i.test(idc) || sel.id === "chSetup";
     w.setAttribute("data-kind", channel ? "channel" : "option");
     w.style.textTransform = channel ? "none" : window.getComputedStyle(sel).textTransform;
+    if(sel.parentNode.tagName === "LABEL") sel.parentNode.classList.add("stack");
     w._sel = sel; sel._msw = w;
     sel.setAttribute("data-ms-done", "1");
     sel.hidden = true;
