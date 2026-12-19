@@ -278,7 +278,7 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
 #dash input[type=checkbox]:checked{background:var(--ok)}#dash input[type=checkbox]:checked::after{left:22px}
 #dash button{font:600 .9375rem inherit;font-family:inherit;border:0;border-radius:4px;padding:12px 20px;cursor:pointer;background:var(--brand,var(--ok));color:#fff}
 :root[data-theme=classic] #dash #login,:root[data-theme=classic] #dash #save{color:#08130D}
-#dash #save{position:sticky;bottom:12px;width:100%;box-shadow:0 4px 14px #0006}
+#dash #save{flex:none}
 #dash .tabs{display:flex;flex-wrap:wrap;gap:0 8px;margin:12px 0 0;border-bottom:1px solid var(--line)}
 #dash .tabs button{background:transparent;color:var(--muted);border-radius:0;border-bottom:3px solid transparent;padding:8px 12px;font-size:.9375rem}
 #dash .tabs button[aria-current]{color:var(--text);border-bottom-color:var(--brand,var(--ok))}
@@ -333,7 +333,7 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
 #dash select,#dash input[type=text],#dash textarea{min-width:0}
 #dash label>*:first-child:not(input):not(select):not(span){min-width:0}
 #dash h2,#dash h3,#dash .note,#dash .chips span,#dash .bf-desc{overflow-wrap:anywhere}
-#dash #save{bottom:max(12px,env(safe-area-inset-bottom))}
+#dash #savebar{bottom:max(12px,env(safe-area-inset-bottom))}
 @media (max-width:1100px){
   #dash.authed{grid-template-columns:250px minmax(0,1fr)}
   #dash.authed{background:linear-gradient(90deg,transparent 249px,var(--line) 249px,var(--line) 250px,transparent 250px)}
@@ -560,6 +560,18 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
 #dash .ms-find>button{flex:none;min-height:42px}
 @media (max-width:420px){#dash .ms-find{flex-wrap:nowrap}#dash .ms-find .ms{flex:1 1 0;min-width:0}#dash .ms-find>button{flex:none;min-height:42px}}
 </style>
+<style id="as-savebar-css">
+/* ===== "Careful — you have unsaved changes!" bar (appears only after something was changed) ===== */
+#dash #savebar{position:sticky;bottom:12px;z-index:20;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin:16px 0 0;padding:8px 8px 8px 16px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 14px #0006}
+#dash .sb-text{font-weight:600;font-size:14px}
+#dash .sb-btns{display:flex;gap:6px;margin-left:auto}
+#dash .sb-reset{background:transparent;color:var(--text);padding:9px 14px}
+#dash .sb-reset:hover{text-decoration:underline}
+#dash #save{background:var(--ok,#23a55a);color:#fff}
+:root[data-theme=classic] #dash #save{color:#08130D}
+#msToast{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+@media (max-width:420px){#dash #savebar{padding:8px;gap:6px 10px}#dash .sb-text{flex:1 1 100%;padding:2px 6px 0}#dash .sb-btns{flex:1 1 100%}#dash .sb-btns button{flex:1 1 0}}
+</style>
 </head><body>
 <header class="site-header">
   <div class="nav">
@@ -646,7 +658,10 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
   <div id="dupForm"></div>
   <div id="notifierForm"></div>
   <div id="honeypotForm"></div>
-  <button id="save" hidden>Save changes</button>
+  <div id="savebar" role="region" aria-label="Unsaved changes" hidden>
+    <span class="sb-text">Careful — you have unsaved changes!</span>
+    <span class="sb-btns"><button type="button" id="reset" class="sb-reset">Reset</button><button id="save" hidden>Save changes</button></span>
+  </div>
   <dialog id="ask"><p id="askText"></p><div class="row"><button type="button" id="askYes" class="small">Continue</button><button type="button" id="askNo" class="small">Cancel</button></div></dialog>
 </div>
 </main>
@@ -1031,7 +1046,7 @@ const colAttr = x => roleColor(x) ? ` data-color="${roleColor(x)}"` : "";
 // so the existing handlers do the work. The widget only changes how it looks and feels.
 const msChip = (x, kind, rm, col = "") => kind === "role"
   ? `<span class="ms-chip role" style="--rc:${col || "#99aab5"}"><button type="button" class="ms-x" ${rm(x)} aria-label="Remove ${esc(x.name)}"><span class="xx">×</span></button><span class="ms-tag">${esc(x.name)}</span></span>`
-  : `<span class="ms-chip"><button type="button" class="ms-x" ${rm(x)} aria-label="Remove ${esc(x.name)}">×</button><span class="ms-tag">${MS_KIND[kind].pre ? `<i>${MS_KIND[kind].pre}</i>` : ""}${esc(x.name)}${x.text ? `: ${esc(x.text)}` : ""}</span></span>`;
+  : `<span class="ms-chip"><button type="button" class="ms-x" ${rm(x)} aria-label="Remove ${esc(x.name)}">×</button><span class="ms-tag">${MS_KIND[kind].pre ? `<i>${MS_KIND[kind].pre}</i>` : ""}${esc(kind === "channel" ? String(x.name).replace(/^#\s*/, "") : x.name)}${x.text ? `: ${esc(x.text)}` : ""}</span></span>`;
 const msRows = (choices, row) => {
   if(!choices.some(c => catOf(c))) return choices.map(row).join("");
   const groups = new Map();
@@ -1042,9 +1057,10 @@ const ms = o => {
   const chosen = new Map(o.items.map(x => [String(x.id), x]));
   const colors = new Map(o.choices.map(c => [String(c.id), o.kind === "role" ? roleColor(c) : ""]));
   const pre = MS_KIND[o.kind].pre;
+  const nm = c => o.kind === "channel" ? String(c.name).replace(/^#\s*/, "") : c.name;   // the list may already send "#name"
   const row = c => {
     const on = chosen.has(String(c.id)), col = colors.get(String(c.id));
-    return `<button type="button" class="ms-opt${on ? " on" : ""}" role="option" aria-selected="${on}" data-q="${esc(String(c.name).toLowerCase())}"${col ? ` style="--rc:${col}"` : ""} ${on ? o.rm(chosen.get(String(c.id))) : `${o.add} data-value="${esc(String(c.id))}"`}><span class="ms-nm">${pre ? `<i>${pre}</i>` : ""}${esc(c.name)}</span></button>`;
+    return `<button type="button" class="ms-opt${on ? " on" : ""}" role="option" aria-selected="${on}" data-q="${esc(String(nm(c)).toLowerCase())}"${col ? ` style="--rc:${col}"` : ""} ${on ? o.rm(chosen.get(String(c.id))) : `${o.add} data-value="${esc(String(c.id))}"`}><span class="ms-nm">${pre ? `<i>${pre}</i>` : ""}${esc(nm(c))}</span></button>`;
   };
   return `<div class="ms${window.__msOpen === o.id ? " open" : ""}" data-ms="${o.id}" data-kind="${o.kind}">
     <select id="${o.id}" hidden aria-hidden="true" tabindex="-1">${options(o.choices, "")}</select>
@@ -2220,6 +2236,45 @@ if(token){
     toastTimer = setTimeout(function(){ toast.hidden = true; }, 4000);
   }).observe(msg, {childList: true, characterData: true, subtree: true});
   }catch(err){ console.error("Picker wiring failed:", err); }
+})();
+</script>
+<script>
+// --- Unsaved-changes bar: shows only when a setting differs from what was last saved; Reset goes back to that ---
+(function(){
+  try{
+  var bar = document.getElementById("savebar"), save = document.getElementById("save"), reset = document.getElementById("reset"), dash = document.getElementById("dash");
+  if(!bar || !save || !reset || !dash) return;
+  function differs(now, before, skip){
+    before = before || {};
+    return Object.keys(now).some(function(k){ return now[k] !== before[k] && !(skip && skip(k, now)); });
+  }
+  function dirty(){
+    try{
+      return differs(values(), loaded, function(k, now){ return k === "timeout_minutes" && now.punishment !== "timeout"; })
+        || differs(slowValues(), slowLoaded) || differs(capValues(), capLoaded) || differs(linkValues(), linkLoaded);
+    }catch(e){ return false; }
+  }
+  var queued = false;
+  function update(){
+    queued = false;
+    bar.hidden = !(dirty() && !save.hidden);
+  }
+  function queue(){ if(!queued){ queued = true; requestAnimationFrame(update); } }
+  dash.addEventListener("input", queue);
+  dash.addEventListener("change", queue);
+  new MutationObserver(queue).observe(dash, {childList: true, subtree: true});
+  new MutationObserver(queue).observe(save, {attributes: true, attributeFilter: ["hidden"]});
+  reset.addEventListener("click", function(){
+    if(typeof working !== "undefined" && working) return;
+    window.__msOpen = "";
+    // draw every settings page again from what the bot last sent, which is what was saved
+    try{ if(asData) draw(asData); }catch(e){ console.error(e); }
+    try{ if(capData) drawCaptcha(capData); }catch(e){ console.error(e); }
+    try{ if(linkData) drawLink(linkData); }catch(e){ console.error(e); }
+    queue();
+  });
+  queue();
+  }catch(err){ console.error("Save bar wiring failed:", err); }
 })();
 </script>
 </body></html>
