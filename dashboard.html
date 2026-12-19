@@ -444,6 +444,44 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
 @media (min-width:701px) and (max-width:1100px){#dash.authed ~ footer{--sw:250px;}}
 @media (min-width:1500px){#dash.authed ~ footer{--sw:320px;}}
 </style>
+<style id="as-pick-css">
+/* ===== Pickers for roles, channels and members ===== */
+#dash button.small{white-space:nowrap;flex:none}
+#dash .chips span button{flex:none;white-space:nowrap}
+#dash .ms{position:relative;margin:12px 0;min-width:0}
+#dash .ms-box{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:50px;padding:8px 40px 8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;cursor:text}
+#dash .ms.open .ms-box,#dash .ms-box:focus-within{border-color:var(--brand,var(--ok))}
+#dash .ms-chip{display:inline-flex;align-items:stretch;max-width:100%;min-height:38px;background:var(--panel-2);border:2px solid var(--muted);border-radius:10px;overflow:hidden}
+#dash .ms-x{flex:none;background:transparent;color:var(--muted);border:0;border-right:2px solid var(--muted);border-radius:0;padding:0 12px;font-size:1.15rem;line-height:1;font-weight:700;min-height:0}
+#dash .ms-x:hover,#dash .ms-x:focus-visible{background:#ff6a6a;color:#fff}
+#dash .ms-tag{display:flex;align-items:center;min-width:0;padding:0 12px;font-weight:500;color:var(--text);overflow-wrap:anywhere}
+#dash .ms-tag i{font-style:normal;font-weight:700;color:var(--muted);margin-right:5px;font-size:1.1em}
+#dash .ms .ms-input{flex:1 1 9rem;min-width:7rem;max-width:none;background:transparent;border:0;border-radius:0;padding:8px 4px;color:var(--text);font:inherit;outline:0;box-shadow:none}
+#dash .ms-caret{position:absolute;right:14px;top:22px;width:0;height:0;border-style:solid;border-width:7px 6px 0;border-color:var(--muted) transparent transparent;pointer-events:none;transition:transform .15s}
+#dash .ms.open .ms-caret{transform:rotate(180deg)}
+#dash .ms-list{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;max-height:260px;overflow-y:auto;overscroll-behavior:contain;background:var(--panel-2);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 20px #0007}
+#dash .ms.open .ms-list{display:block}
+#dash .ms.up .ms-list{top:auto;bottom:calc(100% + 4px)}
+#dash .ms-opt{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;min-height:52px;padding:12px 16px;text-align:left;background:transparent;color:var(--text);border:0;border-radius:0;font-size:1rem;font-weight:500}
+#dash .ms-nm{min-width:0;overflow-wrap:anywhere}
+#dash .ms-opt::after{content:"";flex:none;font-size:.9rem;font-weight:600;white-space:nowrap}
+#dash .ms-opt.on{color:var(--muted)}
+#dash .ms-opt.on::after{content:"Selected";color:var(--text);opacity:.7}
+#dash .ms-opt.hl{background:#41b883;color:#fff}
+#dash .ms-opt.hl::after{content:"Press enter to select";color:#fff;opacity:1}
+#dash .ms-opt.on.hl{background:#ff6a6a;color:#fff}
+#dash .ms-opt.on.hl::after{content:"Press enter to remove";color:#fff;opacity:1}
+#dash .ms[data-kind=user] .ms-opt:not(.on):not(.hl)::after{content:"Add";background:var(--brand,var(--ok));color:#fff;padding:7px 16px;border-radius:4px;font-size:.875rem}
+#dash .ms-none{margin:0;padding:14px 16px;color:var(--muted)}
+#dash .ms-off{display:none!important}
+#dash .ms-find{display:flex;gap:8px;align-items:flex-start;margin:12px 0}
+#dash .ms-find .ms{flex:1 1 auto;margin:0}
+#dash .ms-find>button{flex:none;min-height:50px}
+@media (pointer:coarse){#dash .ms-chip{min-height:42px}}
+@media (max-width:420px){#dash .ms-find{flex-wrap:wrap}#dash .ms-find .ms{flex-basis:100%}#dash .ms-find>button{flex:1 1 auto;min-height:44px}}
+#msToast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:90;max-width:min(92vw,32rem);padding:10px 14px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-left:3px solid var(--brand,var(--ok));border-radius:6px;box-shadow:0 8px 20px #0007;white-space:pre-line}
+#msToast[hidden]{display:none}
+</style>
 </head><body>
 <header class="site-header">
   <div class="nav">
@@ -894,6 +932,41 @@ const chips = (list, act, none) => list.length
   ? `<div class="chips">${list.map(x => `<span>${esc(x.name)} ${btn(act,"Remove",`data-role="${x.id}" aria-label="Remove ${esc(x.name)}"`)}</span>`).join("")}</div>`
   : `<p class="note">${none}</p>`;
 
+// --- Picker for roles, channels and members: chips in a box, and a list where you tick things ---
+// Every row in it is a button with the same data-act attributes the old Add/Remove buttons had,
+// so the existing handlers do the work. The widget only changes how it looks and feels.
+window.__msOpen = window.__msOpen || "";
+const MS_KIND = {role:{pre:"@", hint:"Select roles..."}, channel:{pre:"#", hint:"Select channels..."}, user:{pre:"", hint:"Name or member ID"}};
+const msChip = (x, kind, rm) => `<span class="ms-chip"><button type="button" class="ms-x" ${rm(x)} aria-label="Remove ${esc(x.name)}">×</button><span class="ms-tag">${MS_KIND[kind].pre ? `<i>${MS_KIND[kind].pre}</i>` : ""}${esc(x.name)}${x.text ? `: ${esc(x.text)}` : ""}</span></span>`;
+const ms = o => {
+  const chosen = new Map(o.items.map(x => [String(x.id), x]));
+  const opts = o.choices.map(c => {
+    const on = chosen.has(String(c.id));
+    return `<button type="button" class="ms-opt${on ? " on" : ""}" role="option" aria-selected="${on}" data-q="${esc(String(c.name).toLowerCase())}" ${on ? o.rm(chosen.get(String(c.id))) : `${o.add} data-value="${esc(String(c.id))}"`}><span class="ms-nm">${esc(c.name)}</span></button>`;
+  }).join("");
+  return `<div class="ms${window.__msOpen === o.id ? " open" : ""}" data-ms="${o.id}" data-kind="${o.kind}">
+    <select id="${o.id}" hidden aria-hidden="true" tabindex="-1">${options(o.choices, "")}</select>
+    <div class="ms-box">${o.items.map(x => msChip(x, o.kind, o.rm)).join("")}<input type="text" class="ms-input" placeholder="${MS_KIND[o.kind].hint}" aria-label="${MS_KIND[o.kind].hint}" autocomplete="off"><span class="ms-caret" aria-hidden="true"></span></div>
+    <div class="ms-list" role="listbox">${opts || `<p class="ms-none">Nothing to choose from.</p>`}<p class="ms-none ms-nomatch ms-off">No match.</p></div>
+  </div>${o.items.length || !o.none ? "" : `<p class="note">${o.none}</p>`}`;
+};
+// Members are searched by name, so the list holds the search results (the Find button and Enter both search).
+const msUserBox = o => {
+  const chosen = new Map(o.items.map(x => [String(x.id), x]));
+  const rm = x => `data-act="white_user_remove" data-field="member_id" data-value="${x.id}" data-name="${esc(x.name)}"`;
+  const opts = o.found.map(x => chosen.has(String(x.id))
+    ? `<button type="button" class="ms-opt on" role="option" aria-selected="true" ${rm(chosen.get(String(x.id)))}><span class="ms-nm">${esc(x.name)}</span></button>`
+    : `<button type="button" class="ms-opt" role="option" aria-selected="false" data-act="white_user_add" data-field="member_id" data-value="${x.id}" aria-label="Add ${esc(x.name)}"><span class="ms-nm">${esc(x.name)}</span></button>`).join("");
+  return `<div class="ms-find"><div class="ms${o.found.length || window.__msOpen === o.id ? " open" : ""}" data-ms="${o.id}" data-kind="user">
+    <div class="ms-box">${o.items.map(x => msChip(x, "user", rm)).join("")}<input type="text" id="${o.id}" class="ms-input" maxlength="100" placeholder="${MS_KIND.user.hint}" aria-label="Find a member" autocomplete="off" value="${esc(o.query)}"></div>
+    ${o.found.length ? `<div class="ms-list" role="listbox">${opts}</div>` : ""}
+  </div>${btn("member_search","Find")}</div>${o.items.length || !o.none ? "" : `<p class="note">${o.none}</p>`}`;
+};
+// Same pieces as list() + addRow() below, as one picker.
+const picker = o => ms({id:o.id, kind:o.kind, items:o.items, choices:o.choices, none:o.none,
+  add:`data-act="${o.addAct}" data-field="${o.addField}" data-from="${o.id}" ${o.extra || ""}`,
+  rm:x => `data-act="${o.rmAct}" data-field="${o.rmField}" data-value="${x.id}" data-name="${esc(x.name)}" ${o.extra || ""}`});
+
 function captchaTools(d){
   const m = d.manage;
   if(!m) return {top:"", bottom:"", lockdown:""};   // older bot file
@@ -902,8 +975,7 @@ function captchaTools(d){
   const top = card("Status", `<p class="note">CAPTCHA is <b>${d.enabled ? "on" : "off"}</b> on this server.</p>
       <div class="row">${d.enabled ? btn("disable_plan","Turn CAPTCHA off") : btn("enable","Turn CAPTCHA on")}</div>
       ${rename("chName","rename_channel","CAPTCHA channel name",m.channel_name)}${rename("roleName","rename_role","Unverified role name",m.role_name)}`)
-    + card("Verified roles", `${chips(m.verified,"remove_role","No verified role. This is optional.")}
-      ${pickRow("addRole","add_role",m.roles,"Choose a role to add","Add")}
+    + card("Verified roles", `${ms({id:"addRole", kind:"role", items:m.verified, choices:m.roles, none:"No verified role. This is optional.", add:`data-act="add_role" data-select="addRole"`, rm:x => `data-act="remove_role" data-role="${x.id}"`})}
       ${m.verified.length ? `<div class="row">${btn("clear_roles","Clear all roles")}</div>` : ""}`)
     + card("Log channel", `<div class="row"><select id="logChannel" aria-label="Log channel"><option value="0">No log channel</option>${m.channels.map(c=>`<option value="${c.id}" ${c.id===m.log_channel_id?"selected":""}>#${esc(c.name)}</option>`).join("")}</select>${btn("log_channel","Set",`data-select="logChannel"`)}</div>`);
   const state = m.lockdown.state;
@@ -913,8 +985,7 @@ function captchaTools(d){
     + card("Statistics", `<div class="scroll"><table><tr><th></th><th>Started</th><th>Verified</th><th>By hand</th><th>Correct</th><th>Wrong</th><th>Expired</th></tr>${m.stats.map(r=>`<tr><th>${r.name}</th>${["started","verified","manual","correct","wrong","expired"].map(k=>`<td>${Number(r[k])}</td>`).join("")}</tr>`).join("")}</table></div>`);
   const lockdown = card("Lockdown (Mode 2)", `<p class="note">${esc(m.lockdown.text)}</p>
       <div class="row">${btn("lockdown_plan",lockLabel)}${btn("reload","Refresh")}</div>
-      <p class="note">Roles that keep access in Mode 2:</p>${chips(m.trusted,"trust_remove","None chosen.")}
-      ${pickRow("trustRole","trust_add",m.all_roles,"Choose a role","Add")}`);
+      <p class="note">Roles that keep access in Mode 2:</p>${ms({id:"trustRole", kind:"role", items:m.trusted, choices:m.all_roles, none:"None chosen.", add:`data-act="trust_add" data-select="trustRole"`, rm:x => `data-act="trust_remove" data-role="${x.id}"`})}`);
   return {top, bottom, lockdown};
 }
 
@@ -1021,8 +1092,7 @@ function drawLink(d){
   + card("Checks", `${pick("alt_action","Alt accounts")}${pick("vpn_action","VPN / proxy")}${pick("evader_action","Ban evaders")}${number("min_age_days","Minimum account age in days (0 = off)")}${pick("age_action","Younger accounts")}${toggle("require_login","Discord login")}${toggle("raid_strict","Stricter in raids")}${toggle("fallback","Image CAPTCHA fallback")}`)
   + card("Review channel", `<label class="stack">Where staff reviews are posted<select data-l="review_channel_id">${channels}</select></label>`)
   + card("Trusted roles", `<p class="note">Members with these roles skip the alt account, ban evader and VPN checks.</p>
-      ${chips(d.trusted,"trust_remove","None chosen.")}
-      <div class="row"><select id="linkRole" aria-label="Role to trust">${options(d.roles,"Choose a role")}</select>${btn("trust_add","Add",`data-select="linkRole"`)}</div>
+      ${ms({id:"linkRole", kind:"role", items:d.trusted, choices:d.roles, none:"None chosen.", add:`data-act="trust_add" data-select="linkRole"`, rm:x => `data-act="trust_remove" data-role="${x.id}"`})}
       ${d.trusted.length ? `<div class="row">${btn("trust_clear","Clear all")}</div>` : ""}`)
   + card("Page look", `<label>Accent colour<input type="text" data-l="page_color" maxlength="7" placeholder="#5865F2"></label>
       <label class="stack">Message above the button<textarea data-l="page_text" maxlength="${d.text_max}" placeholder="Leave empty for none."></textarea></label>
@@ -1099,11 +1169,8 @@ function drawWords(d){
       <div class="row"><input type="text" id="wordInput" maxlength="${d.word_max}" placeholder="Word or phrase" aria-label="Word or phrase">${btn("word_add","Add")}</div>
       ${d.words.length ? `<div class="chips">${d.words.map(w => `<span>${esc(w)} ${btn("word_remove","Remove",`data-word="${esc(w)}" aria-label="Remove ${esc(w)}"`)}</span>`).join("")}</div>` : `<p class="note">No words are filtered yet.</p>`}`)
   + card("Log channel", `<div class="row"><select id="wLog" aria-label="Filtered word log channel"><option value="0">No log channel</option>${d.log_channels.map(c=>`<option value="${c.id}" ${c.id===d.log_channel_id?"selected":""}>${esc(c.name)}</option>`).join("")}</select>${btn("log_set","Set",`data-field="channel_id" data-from="wLog"`)}</div>`)
-  + card("Whitelisted roles", `${list(d.white_roles,"white_role_remove","role_id","No whitelisted roles.")}
-      ${addRow("wRole","white_role_add","role_id",d.roles,"Choose a role","Add")}`)
-  + card("Whitelisted members", `${list(d.white_members,"white_user_remove","member_id","No whitelisted members.")}
-      <div class="row"><input type="text" id="wMember" maxlength="100" placeholder="Name or member ID" aria-label="Find a member" value="${esc(wQuery)}">${btn("member_search","Find")}</div>
-      ${wFound.length ? `<div class="chips">${wFound.map(x=>`<span>${esc(x.name)} ${btn("white_user_add","Add",`data-field="member_id" data-value="${x.id}" aria-label="Add ${esc(x.name)}"`)}</span>`).join("")}</div>` : ""}`)
+  + card("Whitelisted roles", `${picker({id:"wRole", kind:"role", items:d.white_roles, choices:d.roles, none:"No whitelisted roles.", addAct:"white_role_add", addField:"role_id", rmAct:"white_role_remove", rmField:"role_id"})}`)
+  + card("Whitelisted members", `${msUserBox({id:"wMember", query:wQuery, found:wFound, items:d.white_members, none:"No whitelisted members."})}`)
   + `</div>`;
   $("wordInput").value = typed;   // set as a value, never as HTML
   dot("words", d.words.length > 0);
@@ -1158,11 +1225,8 @@ function drawDuplicate(d){
       <label>Identical messages allowed (${r.limit[0]}-${r.limit[1]})<input type="number" id="dLimit" value="${d.limit}" min="${r.limit[0]}" max="${r.limit[1]}"></label>
       <label>Similarity in percent (${r.similarity[0]}-${r.similarity[1]})<input type="number" id="dSim" value="${d.similarity}" min="${r.similarity[0]}" max="${r.similarity[1]}"></label>
       <div class="row">${btn("dup_save","Save settings")}</div>`)
-  + card("Whitelisted roles", `${list(d.white_roles,"white_role_remove","role_id","No whitelisted roles.")}
-      ${addRow("dRole","white_role_add","role_id",d.roles,"Choose a role","Add")}`)
-  + card("Whitelisted members", `${list(d.white_members,"white_user_remove","member_id","No whitelisted members.")}
-      <div class="row"><input type="text" id="dMember" maxlength="100" placeholder="Name or member ID" aria-label="Find a member" value="${esc(dQuery)}">${btn("member_search","Find")}</div>
-      ${dFound.length ? `<div class="chips">${dFound.map(x=>`<span>${esc(x.name)} ${btn("white_user_add","Add",`data-field="member_id" data-value="${x.id}" aria-label="Add ${esc(x.name)}"`)}</span>`).join("")}</div>` : ""}`)
+  + card("Whitelisted roles", `${picker({id:"dRole", kind:"role", items:d.white_roles, choices:d.roles, none:"No whitelisted roles.", addAct:"white_role_add", addField:"role_id", rmAct:"white_role_remove", rmField:"role_id"})}`)
+  + card("Whitelisted members", `${msUserBox({id:"dMember", query:dQuery, found:dFound, items:d.white_members, none:"No whitelisted members."})}`)
   + `</div>`;
   ["dInterval","dLimit","dSim"].forEach((i,n) => { if(typed[n] !== null) $(i).value = typed[n]; });   // keep what was typed but not saved yet
   dot("duplicate", d.enabled);
@@ -1229,9 +1293,7 @@ function drawNotifier(d){
       <div class="row"><input type="text" id="nLink" maxlength="${d.filter_max_length}" placeholder="https://example.com/page" aria-label="Link to filter">${btn("filter_add","Add")}</div>
       ${d.links.length ? `<div class="chips">${d.links.map(l => `<span>${esc(l)} ${btn("filter_remove","Remove",`data-link="${esc(l)}" aria-label="Remove ${esc(l)}"`)}</span>`).join("")}</div>` : `<p class="note">No links are filtered yet.</p>`}`)
   + card("Whitelisted members", `<p class="note">Their links are still logged, but are not auto-deleted or removed by the Link filter.</p>
-      ${list(d.white_members,"white_user_remove","member_id","No whitelisted members.")}
-      <div class="row"><input type="text" id="nMember" maxlength="100" placeholder="Name or member ID" aria-label="Find a member" value="${esc(nQuery)}">${btn("member_search","Find")}</div>
-      ${nFound.length ? `<div class="chips">${nFound.map(x=>`<span>${esc(x.name)} ${btn("white_user_add","Add",`data-field="member_id" data-value="${x.id}" aria-label="Add ${esc(x.name)}"`)}</span>`).join("")}</div>` : ""}`)
+      ${msUserBox({id:"nMember", query:nQuery, found:nFound, items:d.white_members, none:"No whitelisted members."})}`)
   + `</div>`;
   if(typed[0] !== null) $("nLink").value = typed[0];
   if(!d.enabled){ if($("nAuto") && !d.filter_locked) $("nAuto").checked = pendingAuto; if(pendingChan && [...$("nChan").options].some(o => o.value === pendingChan)) $("nChan").value = pendingChan; }
@@ -1264,8 +1326,7 @@ function drawHoneypot(d){
       + flag("test_mode","Test mode",d.test_mode,"Posts in the trap are only written to the log channel and nobody is punished.")
       + flag("extra_triggers","Reactions and threads",d.extra_triggers,"Reactions and new threads in the trap count as a catch too."))
   + card("Exempt roles", `<p class="note">Members with these roles are never punished. The server owner, admins and moderators are always exempt.</p>
-      ${list(d.exempt_roles,"hp_role_remove","role_id","No exempt roles.")}
-      ${addRow("hRole","hp_role_add","role_id",d.roles,"Choose a role","Add")}`)
+      ${picker({id:"hRole", kind:"role", items:d.exempt_roles, choices:d.roles, none:"No exempt roles.", addAct:"hp_role_add", addField:"role_id", rmAct:"hp_role_remove", rmField:"role_id"})}`)
   + card("Catches", st ? `<p class="note">Last 7 days: ${st.week}. Total: ${st.total}.${st.last ? ` Last catch: ${esc(new Date(st.last * 1000).toLocaleString())}.` : ""}${st.failed ? ` Couldn't act on ${st.failed} in the last 7 days. Check the log channel.` : ""}</p>` : `<p class="note">Couldn't be read right now.</p>`)
   + `</div>`;
   ids.forEach((i,n) => { if(typed[n] !== null) $(i).value = typed[n]; });   // keep what was typed but not saved yet
@@ -1403,22 +1464,16 @@ function draw(d){
   if(m){
     const e = m.exemptions[exFilter], s = m.slowmode;
     const exempt = card("Filter", `<label>Filter<select id="exFilter">${Object.entries(m.exemptions).map(([k,v])=>`<option value="${k}" ${k===exFilter?"selected":""}>${v.label} (${v.channels.length + v.roles.length})</option>`).join("")}</select></label>`)
-      + card("Exempt channels and categories", `${list(e.channels,"exempt_remove","target_id","None.",`data-kind="channel"`)}
-          ${addRow("exChannel","exempt_add","channel_id",m.exempt_channels,"Choose a channel","Add",`data-kind="channel"`)}`)
-      + card("Exempt roles", `${list(e.roles,"exempt_remove","target_id","None.",`data-kind="role"`)}
-          ${addRow("exRole","exempt_add","role_id",m.roles,"Choose a role","Add",`data-kind="role"`)}`);
-    const white = card("Whitelisted roles", `${list(m.white_roles,"white_role_remove","role_id","No whitelisted roles.")}
-          ${addRow("wlRole","white_role_add","role_id",m.roles,"Choose a role","Add")}`)
-      + card("Whitelisted members", `${list(m.white_members,"white_user_remove","member_id","No whitelisted members.")}
-          <div class="row"><input type="text" id="wlSearch" maxlength="100" placeholder="Name or member ID" aria-label="Find a member" value="${esc(found_q)}">${btn("member_search","Find")}</div>
-          ${found.length ? `<div class="chips">${found.map(x=>`<span>${esc(x.name)} ${btn("white_user_add","Add",`data-field="member_id" data-value="${x.id}" aria-label="Add ${esc(x.name)}"`)}</span>`).join("")}</div>` : ""}`);
+      + card("Exempt channels and categories", `${picker({id:"exChannel", kind:"channel", items:e.channels, choices:m.exempt_channels, none:"None.", addAct:"exempt_add", addField:"channel_id", rmAct:"exempt_remove", rmField:"target_id", extra:`data-kind="channel"`})}`)
+      + card("Exempt roles", `${picker({id:"exRole", kind:"role", items:e.roles, choices:m.roles, none:"None.", addAct:"exempt_add", addField:"role_id", rmAct:"exempt_remove", rmField:"target_id", extra:`data-kind="role"`})}`);
+    const white = card("Whitelisted roles", `${picker({id:"wlRole", kind:"role", items:m.white_roles, choices:m.roles, none:"No whitelisted roles.", addAct:"white_role_add", addField:"role_id", rmAct:"white_role_remove", rmField:"role_id"})}`)
+      + card("Whitelisted members", `${msUserBox({id:"wlSearch", query:found_q, found:found, items:m.white_members, none:"No whitelisted members."})}`);
     const sn = (k,t) => `<label>${t}<input type="number" data-s="${k}" value="${s.values[k]}" min="${s.ranges[k][0]}" max="${s.ranges[k][1]}"></label>`;
     const slow = card("Status", `<p class="note">Auto-slowmode is <b>${s.enabled ? "on" : "off"}</b>. It works even when Anti-Spam is off.</p>
           ${s.can_manage ? "" : `<p class="note">I need the Manage Channels permission to change slowmode.</p>`}
           <div class="row">${s.enabled ? btn("slow_off","Turn Auto-slowmode off") : btn("slow_on","Turn Auto-slowmode on")}</div>`)
       + card("Settings", `${sn("trigger_messages","Messages that count as a flood")}${sn("trigger_seconds","Within seconds")}${sn("slowmode_seconds","Slowmode (seconds)")}${sn("calm_seconds","Calm before it ends (seconds)")}`)
-      + card("Exempt channels and categories", `${list(s.exempt,"slow_exempt_remove","channel_id","None.")}
-          ${addRow("slowChannel","slow_exempt_add","channel_id",m.slow_channels,"Choose a channel","Add")}`)
+      + card("Exempt channels and categories", `${picker({id:"slowChannel", kind:"channel", items:s.exempt, choices:m.slow_channels, none:"None.", addAct:"slow_exempt_add", addField:"channel_id", rmAct:"slow_exempt_remove", rmField:"channel_id"})}`)
       + card("Slowmode on now", `<p class="note">${s.active.length ? esc(s.active.map(a=>`${a.name}: ${a.text}`).join("\n")) : "None."}</p><div class="row">${btn("reload","Refresh")}</div>`);
     extra = panel("exempt", "Each filter can ignore its own channels and roles. The spam limit still applies there.", exempt)
       + panel("whitelist", "Whitelisted members and roles are never punished for spamming. Administrators are always skipped.", white)
@@ -1811,6 +1866,139 @@ if(token){
   window.asAuth = {render: render, refresh: refresh, logout: logout};
   refresh();
   }catch(e){ console.error("Login wiring failed:", e); }
+})();
+</script>
+<script>
+// --- Behaviour of the role / channel / member pickers ---
+(function(){
+  try{
+  var dash = document.getElementById("dash");
+  if(!dash) return;
+  var quiet = false, toastTimer = 0;
+  var all = function(){ return document.querySelectorAll(".ms"); };
+  function place(w){
+    var l = w.querySelector(".ms-list");
+    if(!l) return;
+    w.classList.remove("up");
+    var r = w.getBoundingClientRect(), need = Math.min(l.scrollHeight, 260) + 8;
+    var below = window.innerHeight - r.bottom, above = r.top - 70;
+    if(below < need && above > below) w.classList.add("up");
+  }
+  function setOpen(w, on){
+    if(on){
+      all().forEach(function(o){ if(o !== w) o.classList.remove("open"); });
+      w.classList.add("open");
+      window.__msOpen = w.getAttribute("data-ms");
+      place(w);
+    }else{
+      w.classList.remove("open");
+      if(window.__msOpen === w.getAttribute("data-ms")) window.__msOpen = "";
+    }
+  }
+  function closeAll(){ all().forEach(function(o){ o.classList.remove("open"); }); window.__msOpen = ""; }
+  function visible(w){
+    return Array.prototype.filter.call(w.querySelectorAll(".ms-opt"), function(o){ return !o.classList.contains("ms-off"); });
+  }
+  function highlight(list, n){
+    list.forEach(function(o, i){ o.classList.toggle("hl", i === n); });
+    if(list[n] && list[n].scrollIntoView) list[n].scrollIntoView({block: "nearest"});
+  }
+
+  // before the page's own handlers run: remember where the click came from, and hand the chosen value to the hidden list
+  document.addEventListener("click", function(e){
+    var t = e.target;
+    if(!t || !t.closest) return;
+    quiet = !!t.closest(".ms-opt,.ms-x");
+    var o = t.closest(".ms-opt");
+    if(o && !o.classList.contains("on")){
+      var sid = o.getAttribute("data-from") || o.getAttribute("data-select");
+      var sel = sid ? document.getElementById(sid) : null;
+      if(sel) sel.value = o.getAttribute("data-value");
+    }
+  }, true);
+
+  document.addEventListener("click", function(e){
+    var t = e.target;
+    if(!t || !t.closest) return;
+    var w = t.closest(".ms");
+    if(!w){ closeAll(); return; }
+    if(t.closest(".ms-x") || t.closest(".ms-opt")) return;
+    if(t.closest(".ms-box")){
+      if(t.closest(".ms-caret") && w.classList.contains("open")) setOpen(w, false);
+      else setOpen(w, true);
+    }
+  });
+
+  document.addEventListener("input", function(e){
+    var i = e.target;
+    if(!i.classList || !i.classList.contains("ms-input")) return;
+    var w = i.closest(".ms");
+    if(!w || w.getAttribute("data-kind") === "user") return;   // member box: the text is a search, not a filter
+    setOpen(w, true);
+    var q = i.value.trim().toLowerCase(), any = false;
+    w.querySelectorAll(".ms-opt").forEach(function(o){
+      var hit = !q || (o.getAttribute("data-q") || "").indexOf(q) > -1;
+      o.classList.toggle("ms-off", !hit);
+      if(!hit) o.classList.remove("hl"); else any = true;
+    });
+    var nm = w.querySelector(".ms-nomatch");
+    if(nm) nm.classList.toggle("ms-off", any);
+    place(w);
+  });
+
+  // capture, so Enter on a highlighted row picks it instead of starting a member search
+  document.addEventListener("keydown", function(e){
+    var i = e.target;
+    if(!i.classList || !i.classList.contains("ms-input")) return;
+    var w = i.closest(".ms");
+    if(!w) return;
+    var list = visible(w), cur = -1;
+    list.forEach(function(o, n){ if(o.classList.contains("hl")) cur = n; });
+    if(e.key === "ArrowDown" || e.key === "ArrowUp"){
+      e.preventDefault();
+      if(!w.classList.contains("open")) setOpen(w, true);
+      if(!list.length) return;
+      var n = e.key === "ArrowDown" ? (cur + 1) % list.length : (cur <= 0 ? list.length - 1 : cur - 1);
+      highlight(list, n);
+    }else if(e.key === "Enter"){
+      if(cur > -1){ e.preventDefault(); e.stopPropagation(); list[cur].click(); }
+      else if(w.getAttribute("data-kind") !== "user") e.preventDefault();
+    }else if(e.key === "Escape"){
+      setOpen(w, false);
+    }
+  }, true);
+
+  document.addEventListener("mouseover", function(e){
+    var o = e.target.closest && e.target.closest(".ms-opt");
+    if(!o) return;
+    o.parentNode.querySelectorAll(".ms-opt.hl").forEach(function(x){ if(x !== o) x.classList.remove("hl"); });
+    o.classList.add("hl");
+  });
+  document.addEventListener("mouseout", function(e){
+    var l = e.target.closest && e.target.closest(".ms-list");
+    if(l && (!e.relatedTarget || !l.contains(e.relatedTarget))) l.querySelectorAll(".ms-opt.hl").forEach(function(x){ x.classList.remove("hl"); });
+  });
+
+  // the page is redrawn after every change: keep an open list on the right side of its box
+  new MutationObserver(function(){
+    requestAnimationFrame(function(){ document.querySelectorAll(".ms.open").forEach(place); });
+  }).observe(dash, {childList: true, subtree: true});
+
+  // picking things in a list should not throw the page back to the top, so show the result as a short note instead
+  var st = window.scrollTo.bind(window);
+  window.scrollTo = function(){ if(quiet) return; return st.apply(window, arguments); };
+  var msg = document.getElementById("msg");
+  var toast = document.createElement("div");
+  toast.id = "msToast"; toast.hidden = true; toast.setAttribute("role", "status");
+  document.body.appendChild(toast);
+  if(msg) new MutationObserver(function(){
+    var t = msg.textContent.trim();
+    if(!quiet || !t || t === "Working…") return;
+    toast.textContent = t; toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toast.hidden = true; }, 4000);
+  }).observe(msg, {childList: true, characterData: true, subtree: true});
+  }catch(err){ console.error("Picker wiring failed:", err); }
 })();
 </script>
 </body></html>
