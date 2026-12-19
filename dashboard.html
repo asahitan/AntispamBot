@@ -508,6 +508,8 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
         <button type="button" class="quick item" data-panel="captcha"><span>CAPTCHA</span><span class="state" aria-hidden="true"></span></button>
         <button type="button" class="quick item" data-panel="words"><span>Filter Words</span><span class="state" aria-hidden="true"></span></button>
         <button type="button" class="quick item" data-panel="duplicate"><span>Duplicate Messages</span><span class="state" aria-hidden="true"></span></button>
+        <button type="button" class="quick item" data-panel="notifier"><span>Link Notifier</span><span class="state" aria-hidden="true"></span></button>
+        <button type="button" class="quick item" data-panel="honeypot"><span>Honeypot</span><span class="state" aria-hidden="true"></span></button>
       </div>
       <button type="button" class="group-btn cat-btn" data-cat="members" aria-expanded="false" aria-controls="cat-members"><span>Members &amp; roles</span><svg class="caret" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 7 4 16h16z"/></svg></button>
       <div class="cat-list" id="cat-members" hidden><p class="cat-empty">Nothing here is on the website yet. Use /configure in Discord.</p></div>
@@ -526,6 +528,8 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
   <div id="linkForm"></div>
   <div id="wordsForm"></div>
   <div id="dupForm"></div>
+  <div id="notifierForm"></div>
+  <div id="honeypotForm"></div>
   <button id="save" hidden>Save changes</button>
   <dialog id="ask"><p id="askText"></p><div class="row"><button type="button" id="askYes" class="small">Continue</button><button type="button" id="askNo" class="small">Cancel</button></div></dialog>
 </div>
@@ -735,8 +739,8 @@ async function api(path, body){
   if(r.status===401){
     sessionStorage.removeItem("token"); sessionStorage.removeItem("as-user"); if(window.asAuth) window.asAuth.render();
     $("app").hidden = true; $("save").hidden = true; $("dash").classList.remove("authed");
-    $("form").innerHTML = ""; $("captchaForm").innerHTML = ""; $("linkForm").innerHTML = ""; $("browseForm").innerHTML = ""; $("wordsForm").innerHTML = ""; $("dupForm").innerHTML = "";
-    asData = capData = linkData = wordsData = dupData = null;
+    $("form").innerHTML = ""; $("captchaForm").innerHTML = ""; $("linkForm").innerHTML = ""; $("browseForm").innerHTML = ""; $("wordsForm").innerHTML = ""; $("dupForm").innerHTML = ""; $("notifierForm").innerHTML = ""; $("honeypotForm").innerHTML = "";
+    asData = capData = linkData = wordsData = dupData = nData = hpData = null;
     $("intro").hidden = false; $("login").hidden = false;
     $("msg").textContent = data.error;
   }
@@ -765,7 +769,7 @@ function show(id){
   // If that part isn't loaded (yet), show the first one that is, but remember what was asked for.
   if(panels.length && !panels.some(p => p.dataset.id === id)) id = panels[0].dataset.id;
   panels.forEach(p => p.hidden = p.dataset.id !== id);
-  $("save").hidden = !panels.length || id === "browse" || id === "words" || id === "duplicate";   // nothing to save on these pages
+  $("save").hidden = !panels.length || ["browse","words","duplicate","notifier","honeypot"].includes(id);   // nothing to save on these pages
   const menuId = menuIdOf(id);
   const owner = CATS.find(c => c.items.includes(menuId));
   if(owner && !narrow.matches) openCats.add(owner.id);   // show the feature inside its open category
@@ -778,14 +782,14 @@ function show(id){
 }
 // The left menu: categories like /configure, each with its features below. Only Protection has pages here so far.
 const CATS = [
-  {id:"protection", name:"Protection", items:["antispam","captcha","words","duplicate"],
+  {id:"protection", name:"Protection", items:["antispam","captcha","words","duplicate","notifier","honeypot"],
    intro:"Features that keep spam, repeated messages, bad words and unverified members out."},
   {id:"members", name:"Members & roles", items:[], intro:"Features for members and their roles."},
   {id:"server", name:"Server & staff", items:[], intro:"Features for the server itself and its staff."}];
-const FEATURE_NAMES = {antispam:"Anti-Spam", captcha:"CAPTCHA", words:"Filter Words", duplicate:"Duplicate Messages"};
+const FEATURE_NAMES = {antispam:"Anti-Spam", captcha:"CAPTCHA", words:"Filter Words", duplicate:"Duplicate Messages", notifier:"Link Notifier", honeypot:"Honeypot"};
 const openCats = new Set(["protection"]);
 let browseCat = "protection";
-const menuIdOf = id => id === "browse" ? "browse" : CAPTCHA_TABS.some(t => t[0] === id) ? "captcha" : id === "words" ? "words" : id === "duplicate" ? "duplicate" : "antispam";   // the other panels are tabs
+const menuIdOf = id => id === "browse" ? "browse" : CAPTCHA_TABS.some(t => t[0] === id) ? "captcha" : ["words","duplicate","notifier","honeypot"].includes(id) ? id : "antispam";   // the other panels are tabs
 function syncTree(menuId){
   for(const c of CATS){
     const btn = document.querySelector(`.cat-btn[data-cat="${c.id}"]`), list = $("cat-" + c.id), open = openCats.has(c.id);
@@ -840,7 +844,7 @@ const card = (title, body, id="") => `<section class="card"${id ? ` id="${id}"` 
 const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 // --- Browse: pick Anti-Spam or CAPTCHA, each with a short description ---
-let asData = null, capData = null, linkData = null, wordsData = null, dupData = null;
+let asData = null, capData = null, linkData = null, wordsData = null, dupData = null, nData = null, hpData = null;
 const BACK = `<button type="button" class="back" data-tab="browse"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>Protection</button>`;
 const MODULES = [
   {id:"antispam", name:"Anti-Spam", ready:() => !!asData, on:() => asData.punishment !== "off" || asData.channels > 0,
@@ -850,7 +854,11 @@ const MODULES = [
   {id:"words", name:"Filter Words", ready:() => !!wordsData, on:() => wordsData.words.length > 0,
    desc:"Deletes messages that contain words or phrases you choose. Pick a log channel and whitelist the members and roles that may use them."},
   {id:"duplicate", name:"Duplicate Messages", ready:() => !!dupData, on:() => dupData.enabled,
-   desc:"Deletes messages that someone repeats within a set time. Choose how many identical messages are allowed, how alike two messages must be, and whitelist members and roles."}
+   desc:"Deletes messages that someone repeats within a set time. Choose how many identical messages are allowed, how alike two messages must be, and whitelist members and roles."},
+  {id:"notifier", name:"Link Notifier", ready:() => !!nData, on:() => nData.enabled,
+   desc:"Logs every link a member posts in a channel you choose, with buttons for moderators. Add a Link filter that deletes chosen links, and whitelist members whose links are left alone."},
+  {id:"honeypot", name:"Honeypot", ready:() => !!hpData, on:() => hpData.enabled,
+   desc:"A trap channel nobody should post in. Hacked accounts and spam bots give themselves away there and are sanctioned automatically. Choose the action and exempt roles."}
 ];
 function drawBrowse(){
   const cat = CATS.find(c => c.id === browseCat) || CATS[0];
@@ -1200,6 +1208,148 @@ $("dupForm").addEventListener("click", async e => {
   }
 });
 
+// --- Link Notifier and Honeypot: every button acts right away, so nothing here waits for "Save changes" ---
+let nFound = [], nQuery = "";
+const chanOptions = (list, selected, first) => `<option value="0">${first}</option>` + list.map(c => `<option value="${c.id}" ${c.id === selected ? "selected" : ""}>${esc(c.name)}</option>`).join("");
+function drawNotifier(d){
+  nData = d;
+  const typed = ["nLink"].map(i => $(i) ? $(i).value : null), pendingAuto = $("nAuto") ? $("nAuto").checked : false, pendingChan = $("nChan") && !d.enabled ? $("nChan").value : null;
+  $("notifierForm").innerHTML = `<div class="panel" data-id="notifier" hidden>${BACK}<h2>Link Notifier</h2>
+  <p>Logs every link a member posts, with buttons for moderators to act on it. Buttons act right away.</p>`
+  + (d.warnings.length ? card("Needs attention", `<p class="note">${esc(d.warnings.join("\n"))}</p>`) : "")
+  + card("Link log", `<p class="note">The notifier is <strong>${d.enabled ? "on" : "off"}</strong>.${d.enabled ? " To change the channel, disable it first." : ""}</p>
+      <select id="nChan" aria-label="Link log channel" ${d.enabled ? "disabled" : ""}>${chanOptions(d.channels, d.channel_id, "Choose a channel")}</select>
+      ${d.enabled
+        ? `<p class="note">Auto delete is <strong>${d.auto_delete ? "on" : "off"}</strong>. ${d.filter_locked ? "It is unavailable while the Link filter has links." : "Links are deleted right after they are logged."}</p>
+           <div class="row">${btn("ln_auto", d.auto_delete ? "Turn auto delete off" : "Turn auto delete on", `data-on="${d.auto_delete ? "0" : "1"}" ${d.filter_locked ? "disabled" : ""}`)}${btn("ln_disable","Disable")}</div>`
+        : `<label class="check"><input type="checkbox" id="nAuto" ${d.filter_locked ? "disabled" : ""}> Auto delete: delete links right after they are logged</label>
+           ${d.filter_locked ? `<p class="note">Auto delete is unavailable while the Link filter has links.</p>` : ""}
+           <div class="row">${btn("ln_enable","Enable")}</div>`}`)
+  + card(`Link filter (${d.links.length}/${d.filter_max})`, `<p class="note">Messages that contain a link on this list are deleted. Administrators and whitelisted members are exempt. Pages under a link and its http and www versions are caught too. An entry with spaces matches as plain text.</p>
+      <div class="row"><input type="text" id="nLink" maxlength="${d.filter_max_length}" placeholder="https://example.com/page" aria-label="Link to filter">${btn("filter_add","Add")}</div>
+      ${d.links.length ? `<div class="chips">${d.links.map(l => `<span>${esc(l)} ${btn("filter_remove","Remove",`data-link="${esc(l)}" aria-label="Remove ${esc(l)}"`)}</span>`).join("")}</div>` : `<p class="note">No links are filtered yet.</p>`}`)
+  + card("Whitelisted members", `<p class="note">Their links are still logged, but are not auto-deleted or removed by the Link filter.</p>
+      ${list(d.white_members,"white_user_remove","member_id","No whitelisted members.")}
+      <div class="row"><input type="text" id="nMember" maxlength="100" placeholder="Name or member ID" aria-label="Find a member" value="${esc(nQuery)}">${btn("member_search","Find")}</div>
+      ${nFound.length ? `<div class="chips">${nFound.map(x=>`<span>${esc(x.name)} ${btn("white_user_add","Add",`data-field="member_id" data-value="${x.id}" aria-label="Add ${esc(x.name)}"`)}</span>`).join("")}</div>` : ""}`)
+  + `</div>`;
+  if(typed[0] !== null) $("nLink").value = typed[0];
+  if(!d.enabled){ if($("nAuto") && !d.filter_locked) $("nAuto").checked = pendingAuto; if(pendingChan && [...$("nChan").options].some(o => o.value === pendingChan)) $("nChan").value = pendingChan; }
+  dot("notifier", d.enabled);
+  $("menu").hidden = false; drawBrowse(); show(current);
+}
+const HP_STATUS = {active:"Active: anyone except admins and moderators who posts in the honeypot channel is sanctioned.",
+  test:"Test mode: posts in the honeypot channel are only logged, nobody is punished.",
+  broken:"Not working: the honeypot is on but its channel is missing.", off:"Off: the honeypot is not catching anyone."};
+function drawHoneypot(d){
+  hpData = d;
+  const ids = ["hAct","hDel","hTo","hVet"], typed = ids.map(i => $(i) ? $(i).value : null), r = d.ranges, st = d.stats;
+  const flag = (name, text, on, note) => `<div class="row">${btn("hp_flag", `${text}: ${on ? "on" : "off"}`, `data-name="${name}" data-on="${on ? "0" : "1"}"`)}</div><p class="note">${note}</p>`;
+  $("honeypotForm").innerHTML = `<div class="panel" data-id="honeypot" hidden>${BACK}<h2>Honeypot</h2>
+  <p>A channel nobody should post in: hacked accounts and bots give themselves away there. Admins and moderators are exempt. Buttons act right away.</p>`
+  + (d.warnings.length ? card("Needs attention", `<p class="note">${esc(d.warnings.join("\n"))}</p>`) : "")
+  + card("Status", `<p class="note">${esc(HP_STATUS[d.status])}</p>
+      <div class="row">${btn("hp_toggle", d.enabled ? "Disable" : "Enable", `data-on="${d.enabled ? "0" : "1"}"`)}</div>`)
+  + card("Honeypot channel", `<p class="note">Anyone who posts in this channel is sanctioned, so only pick a channel nobody uses.</p>
+      <div class="row"><select id="hChan" aria-label="Honeypot channel">${chanOptions(d.channels, d.channel_id, "Choose a channel")}</select>${btn("hp_channel_set","Use this channel")}</div>
+      <div class="row">${btn("hp_channel_create","Create the honeypot channel")}</div>`)
+  + card("Log channel", `<div class="row"><select id="hLog" aria-label="Honeypot log channel">${chanOptions(d.log_channels, d.log_channel_id, "No log channel")}</select>${btn("hp_log_set","Set")}</div>`)
+  + card("Settings", `<label>Action in the honeypot<select id="hAct">${d.actions.map(a => `<option value="${a.id}" ${a.id === d.action ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label>
+      <label>Messages deleted, in hours (${r.delete_hours[0]}-${r.delete_hours[1]})<input type="number" id="hDel" value="${d.delete_hours}" min="${r.delete_hours[0]}" max="${r.delete_hours[1]}"></label>
+      <label>Timeout length in hours (${r.timeout_hours[0]}-${r.timeout_hours[1]})<input type="number" id="hTo" value="${d.timeout_hours}" min="${r.timeout_hours[0]}" max="${r.timeout_hours[1]}"></label>
+      <label>Established members in days (${r.veteran_days[0]}-${r.veteran_days[1]}, 0 = off)<input type="number" id="hVet" value="${d.veteran_days}" min="${r.veteran_days[0]}" max="${r.veteran_days[1]}"></label>
+      <p class="note">Members who have been here that many days are only timed out, never banned or kicked. Timeout length is used when the action is timeout.</p>
+      <div class="row">${btn("hp_save","Save settings")}</div>`)
+  + card("Options", flag("comeback_link","Link to come back",d.comeback_link,"Softbanned and kicked members get a link to rejoin once their account is secure.")
+      + flag("test_mode","Test mode",d.test_mode,"Posts in the trap are only written to the log channel and nobody is punished.")
+      + flag("extra_triggers","Reactions and threads",d.extra_triggers,"Reactions and new threads in the trap count as a catch too."))
+  + card("Exempt roles", `<p class="note">Members with these roles are never punished. The server owner, admins and moderators are always exempt.</p>
+      ${list(d.exempt_roles,"hp_role_remove","role_id","No exempt roles.")}
+      ${addRow("hRole","hp_role_add","role_id",d.roles,"Choose a role","Add")}`)
+  + card("Catches", st ? `<p class="note">Last 7 days: ${st.week}. Total: ${st.total}.${st.last ? ` Last catch: ${esc(new Date(st.last * 1000).toLocaleString())}.` : ""}${st.failed ? ` Couldn't act on ${st.failed} in the last 7 days. Check the log channel.` : ""}</p>` : `<p class="note">Couldn't be read right now.</p>`)
+  + `</div>`;
+  ids.forEach((i,n) => { if(typed[n] !== null) $(i).value = typed[n]; });   // keep what was typed but not saved yet
+  dot("honeypot", d.enabled);
+  $("menu").hidden = false; drawBrowse(); show(current);
+}
+// One click handler for both pages. Each sends its own buttons to its own endpoint.
+function wireActions(form, path, redraw, extra){
+  $(form).addEventListener("keydown", e => {
+    const act = extra.enter[e.target.id];
+    if(e.key === "Enter" && act){ e.preventDefault(); $(form).querySelector(`[data-act="${act}"]`).click(); }
+  });
+  $(form).addEventListener("click", async e => {
+    const b = e.target.closest("[data-act]");
+    if(!b || working || b.disabled) return;
+    const id = $("guild").value, url = `/api/dash/${path}/${id}`;
+    const act = b.dataset.act, body = {action:act};
+    if(b.dataset.field) body[b.dataset.field] = b.dataset.from ? $(b.dataset.from).value : b.dataset.value;
+    if(b.dataset.from && $(b.dataset.from).value === ""){ $("msg").textContent = "Pick something from the list first."; scrollTo(0,0); return; }
+    let question = "";
+    const built = extra.build(act, b, body);   // fills the body, returns a confirmation question or "" or null to stop
+    if(built === null) return;
+    question = built;
+    working = true; $("guild").disabled = true; $("msg").textContent = "Working…";
+    let top = true;
+    try{
+      if(question){
+        if(!await ask(question)){ $("msg").textContent = "Nothing was changed."; return; }
+        body.confirm = true;
+      }
+      const r = await api(url + "/action", body);
+      if(act === "member_search"){ extra.found(r.found, body.query); redraw(await api(url)); top = !r.found.length; }
+      else{ if(act === "white_user_add") extra.found([], ""); redraw(r.state); }
+      $("msg").textContent = r.message;
+    }catch(err){
+      $("msg").textContent = err instanceof TypeError ? "Can't reach the bot right now." : err.message;
+    }finally{
+      working = false; $("guild").disabled = false;
+      if(top) scrollTo(0,0);
+    }
+  });
+}
+const stop = text => { $("msg").textContent = text; scrollTo(0,0); return null; };
+wireActions("notifierForm", "linknotifier", drawNotifier, {
+  enter:{nLink:"filter_add", nMember:"member_search"},
+  found:(f,q) => { nFound = f; nQuery = q; },
+  build(act, b, body){
+    if(act === "ln_enable"){
+      if($("nChan").value === "0") return stop("Pick a log channel first.");
+      body.channel_id = $("nChan").value; body.auto_delete = $("nAuto").checked;
+    }
+    if(act === "ln_auto") body.value = b.dataset.on === "1";
+    if(act === "filter_add") body.link = $("nLink").value;
+    if(act === "filter_remove"){ body.link = b.dataset.link; return `Stop filtering "${body.link}"?`; }
+    if(act === "member_search") body.query = $("nMember").value;
+    if(act === "ln_disable") return "Disable the Link Notifier? Links will no longer be logged until you enable it again.";
+    return "";
+  }});
+wireActions("honeypotForm", "honeypot", drawHoneypot, {
+  enter:{}, found:() => {},
+  build(act, b, body){
+    if(act === "hp_toggle"){
+      body.enabled = b.dataset.on === "1";
+      return body.enabled ? "" : "Disable the honeypot? Nobody will be caught in the trap until you turn it on again.";
+    }
+    if(act === "hp_flag"){ body.name = b.dataset.name; body.value = b.dataset.on === "1"; }
+    if(act === "hp_channel_set"){
+      if($("hChan").value === "0") return stop("Pick a channel first.");
+      body.channel_id = $("hChan").value;
+      const name = $("hChan").selectedOptions[0].textContent;
+      return `Use ${name} as the honeypot channel? Anyone except admins and moderators who posts there will be sanctioned, so only pick a channel nobody uses.`;
+    }
+    if(act === "hp_channel_create") return "Create a new #do-not-post channel and turn the honeypot on? Anyone except admins and moderators who posts there will be sanctioned.";
+    if(act === "hp_log_set") body.channel_id = $("hLog").value;
+    if(act === "hp_save"){
+      body.action_taken = $("hAct").value;
+      for(const [k,i] of [["delete_hours","hDel"],["timeout_hours","hTo"],["veteran_days","hVet"]]){
+        if($(i).value === "") return stop("Fill in every box first.");
+        body[k] = Number($(i).value);
+      }
+    }
+    return "";
+  }});
+
 // Only values the person changed are sent, so changes made in /configure meanwhile are not overwritten.
 const num = (k,text,v,r) => `<label>${text}<input type="number" data-k="${k}" value="${v}" min="${r[0]}" max="${r[1]}"></label>`;
 const PUNISH = ["delete","warn","timeout","kick","ban"];
@@ -1351,12 +1501,12 @@ const values = () => Object.fromEntries([...document.querySelectorAll("[data-k]"
 
 async function load(){
   const id = $("guild").value;
-  $("form").innerHTML = ""; $("captchaForm").innerHTML = ""; $("linkForm").innerHTML = ""; $("browseForm").innerHTML = ""; $("wordsForm").innerHTML = ""; $("dupForm").innerHTML = ""; asData = capData = linkData = wordsData = dupData = null; $("save").hidden = true; $("msg").textContent = "Loading…";
-  exFilter = "mentions"; found = []; found_q = ""; wFound = []; wQuery = ""; dFound = []; dQuery = "";
-  dot("antispam", false); dot("captcha", false); dot("words", false); dot("duplicate", false);
+  $("form").innerHTML = ""; $("captchaForm").innerHTML = ""; $("linkForm").innerHTML = ""; $("browseForm").innerHTML = ""; $("wordsForm").innerHTML = ""; $("dupForm").innerHTML = ""; $("notifierForm").innerHTML = ""; $("honeypotForm").innerHTML = ""; asData = capData = linkData = wordsData = dupData = nData = hpData = null; $("save").hidden = true; $("msg").textContent = "Loading…";
+  exFilter = "mentions"; found = []; found_q = ""; wFound = []; wQuery = ""; dFound = []; dQuery = ""; nFound = []; nQuery = "";
+  dot("antispam", false); dot("captcha", false); dot("words", false); dot("duplicate", false); dot("notifier", false); dot("honeypot", false);
   const errors = [];
   // Loaded separately, so a problem with one page doesn't hide the other.
-  await Promise.all([["antispam",draw,"Anti-Spam"],["captcha",drawCaptcha,"CAPTCHA"],["link",drawLink,"Link mode"],["words",drawWords,"Filter Words"],["duplicate",drawDuplicate,"Duplicate Messages"]].map(async ([part,render,name]) => {
+  await Promise.all([["antispam",draw,"Anti-Spam"],["captcha",drawCaptcha,"CAPTCHA"],["link",drawLink,"Link mode"],["words",drawWords,"Filter Words"],["duplicate",drawDuplicate,"Duplicate Messages"],["linknotifier",drawNotifier,"Link Notifier"],["honeypot",drawHoneypot,"Honeypot"]].map(async ([part,render,name]) => {
     try{ const d = await api(`/api/dash/${part}/${id}`);
       if(id===$("guild").value) render(d);
     }catch(e){ errors.push(e instanceof TypeError ? `${name}: can't reach the bot right now.` : `${name}: ${e.message}`); }
