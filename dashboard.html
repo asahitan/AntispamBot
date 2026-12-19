@@ -572,6 +572,17 @@ html[data-theme=discord] #dash .item.active::before{background:#fff}
 #msToast{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 @media (max-width:420px){#dash #savebar{padding:8px;gap:6px 10px}#dash .sb-text{flex:1 1 100%;padding:2px 6px 0}#dash .sb-btns{flex:1 1 100%}#dash .sb-btns button{flex:1 1 0}}
 </style>
+<style id="as-toast-css">
+/* ===== Messages: small notice, bottom right, slides in from the right ===== */
+#dash #msg{display:none}
+#dash #msg.keep:not(:empty){display:block}
+#msToast{left:auto;right:16px;transform:none;bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:min(300px,calc(100vw - 32px));padding:8px 12px;font-size:13px;line-height:1.4;cursor:pointer}
+#msToast.in{animation:msIn .28s ease-out both}
+#msToast.out{animation:msOut .22s ease-in both}
+@keyframes msIn{from{transform:translateX(calc(100% + 24px));opacity:0}to{transform:none;opacity:1}}
+@keyframes msOut{from{transform:none;opacity:1}to{transform:translateX(calc(100% + 24px));opacity:0}}
+@media (prefers-reduced-motion:reduce){#msToast.in,#msToast.out{animation-duration:.01s}}
+</style>
 </head><body>
 <header class="site-header">
   <div class="nav">
@@ -1064,7 +1075,7 @@ const ms = o => {
   };
   return `<div class="ms${window.__msOpen === o.id ? " open" : ""}" data-ms="${o.id}" data-kind="${o.kind}">
     <select id="${o.id}" hidden aria-hidden="true" tabindex="-1">${options(o.choices, "")}</select>
-    <div class="ms-box${o.items.length ? " has-chip" : ""}">${o.items.map(x => msChip(x, o.kind, o.rm, colors.get(String(x.id)) || roleColor(x))).join("")}<input type="text" class="ms-input" placeholder="${MS_KIND[o.kind].hint}" aria-label="${MS_KIND[o.kind].hint}" autocomplete="off"><span class="ms-caret" aria-hidden="true"></span></div>
+    <div class="ms-box${o.items.length ? " has-chip" : ""}">${o.items.map(x => msChip(x, o.kind, o.rm, colors.get(String(x.id)) || roleColor(x))).join("")}<input type="text" class="ms-input" placeholder="${o.hint || MS_KIND[o.kind].hint}" aria-label="${o.hint || MS_KIND[o.kind].hint}" autocomplete="off"><span class="ms-caret" aria-hidden="true"></span></div>
     <div class="ms-list" role="listbox">${o.choices.length ? msRows(o.choices, row) : `<p class="ms-none">Nothing to choose from.</p>`}<p class="ms-none ms-nomatch ms-off">No match.</p></div>
   </div>${o.items.length || !o.none ? "" : `<p class="note">${o.none}</p>`}`;
 };
@@ -1165,7 +1176,7 @@ $("captchaForm").addEventListener("click", async e => {
   if(b.dataset.role) body.role_id = b.dataset.role;
   if(b.dataset.input) body.name = $(b.dataset.input).value;
   if(b.dataset.select) body[body.action === "log_channel" ? "channel_id" : "role_id"] = $(b.dataset.select).value;
-  if(body.role_id === ""){ $("msg").textContent = "Pick a role first."; scrollTo(0,0); return; }
+  if(body.role_id === ""){ $("msg").textContent = "Pick a role first."; return; }
 
   working = true; $("guild").disabled = true; $("msg").textContent = "Working…";
   try{
@@ -1191,7 +1202,6 @@ $("captchaForm").addEventListener("click", async e => {
   }finally{
     working = false; $("guild").disabled = false;
   }
-  scrollTo(0,0);
 });
 
 // --- Link mode ---
@@ -1257,7 +1267,7 @@ $("linkForm").addEventListener("click", async e => {
   if(b.dataset.role) body.role_id = b.dataset.role;
   if(b.dataset.select) body.role_id = $(b.dataset.select).value;
   if(b.dataset.input) body.member_id = $(b.dataset.input).value;
-  if(body.role_id === ""){ $("msg").textContent = "Pick a role first."; scrollTo(0,0); return; }
+  if(body.role_id === ""){ $("msg").textContent = "Pick a role first."; return; }
 
   working = true; $("guild").disabled = true; $("msg").textContent = "Working…";
   try{
@@ -1276,7 +1286,6 @@ $("linkForm").addEventListener("click", async e => {
   }finally{
     working = false; $("guild").disabled = false;
   }
-  scrollTo(0,0);
 });
 
 // --- Filter Words: every button acts right away, so nothing here waits for "Save changes" ---
@@ -1310,7 +1319,7 @@ $("wordsForm").addEventListener("click", async e => {
   if(b.dataset.field) body[b.dataset.field] = b.dataset.from ? $(b.dataset.from).value : b.dataset.value;
   if(act.startsWith("word_")) body.word = b.dataset.word !== undefined ? b.dataset.word : $("wordInput").value;
   if(act === "member_search") body.query = $("wMember").value;
-  if(b.dataset.from && act !== "log_set" && $(b.dataset.from).value === ""){ $("msg").textContent = "Pick something from the list first."; scrollTo(0,0); return; }
+  if(b.dataset.from && act !== "log_set" && $(b.dataset.from).value === ""){ $("msg").textContent = "Pick something from the list first."; return; }
   working = true; $("guild").disabled = true; $("msg").textContent = "Working…";
   let top = true;
   try{
@@ -1327,7 +1336,6 @@ $("wordsForm").addEventListener("click", async e => {
     $("msg").textContent = err instanceof TypeError ? "Can't reach the bot right now." : err.message;
   }finally{
     working = false; $("guild").disabled = false;
-    if(top) scrollTo(0,0);
   }
 });
 
@@ -1366,11 +1374,11 @@ $("dupForm").addEventListener("click", async e => {
   if(act === "dup_toggle") body.enabled = b.dataset.on === "1";
   if(act === "dup_save"){
     for(const [k,i] of [["interval","dInterval"],["limit","dLimit"],["similarity","dSim"]]){
-      if($(i).value === ""){ $("msg").textContent = "Fill in every box first."; scrollTo(0,0); return; }
+      if($(i).value === ""){ $("msg").textContent = "Fill in every box first."; return; }
       body[k] = Number($(i).value);
     }
   }
-  if(b.dataset.from && $(b.dataset.from).value === ""){ $("msg").textContent = "Pick something from the list first."; scrollTo(0,0); return; }
+  if(b.dataset.from && $(b.dataset.from).value === ""){ $("msg").textContent = "Pick something from the list first."; return; }
   working = true; $("guild").disabled = true; $("msg").textContent = "Working…";
   let top = true;
   try{
@@ -1389,7 +1397,6 @@ $("dupForm").addEventListener("click", async e => {
     $("msg").textContent = err instanceof TypeError ? "Can't reach the bot right now." : err.message;
   }finally{
     working = false; $("guild").disabled = false;
-    if(top) scrollTo(0,0);
   }
 });
 
@@ -1465,7 +1472,7 @@ function wireActions(form, path, redraw, extra){
     const id = $("guild").value, url = `/api/dash/${path}/${id}`;
     const act = b.dataset.act, body = {action:act};
     if(b.dataset.field) body[b.dataset.field] = b.dataset.from ? $(b.dataset.from).value : b.dataset.value;
-    if(b.dataset.from && $(b.dataset.from).value === ""){ $("msg").textContent = "Pick something from the list first."; scrollTo(0,0); return; }
+    if(b.dataset.from && $(b.dataset.from).value === ""){ $("msg").textContent = "Pick something from the list first."; return; }
     let question = "";
     const built = extra.build(act, b, body);   // fills the body, returns a confirmation question or "" or null to stop
     if(built === null) return;
@@ -1486,11 +1493,10 @@ function wireActions(form, path, redraw, extra){
       $("msg").textContent = err instanceof TypeError ? "Can't reach the bot right now." : err.message;
     }finally{
       working = false; $("guild").disabled = false;
-      if(top) scrollTo(0,0);
     }
   });
 }
-const stop = text => { $("msg").textContent = text; scrollTo(0,0); return null; };
+const stop = text => { $("msg").textContent = text; return null; };
 wireActions("notifierForm", "linknotifier", drawNotifier, {
   enter:{nLink:"filter_add", nMember:"member_search"},
   found:(f,q) => { nFound = f; nQuery = q; },
@@ -1562,7 +1568,7 @@ function draw(d){
   let extra = "";
   if(m){   // an older bot file has no "manage", then only General and the filters show
     protection += card("This channel only", `<p class="note">Protect single channels instead of the whole server.</p>
-        ${list(m.channel_setups,"channel_off","channel_id","No channel-only setups.")}
+        ${picker({id:"chSet", kind:"channel", items:m.channel_setups, choices:m.channel_setups, hint:"No channel-only setups yet", addAct:"channel_off", addField:"channel_id", rmAct:"channel_off", rmField:"channel_id"})}
         ${server ? `<p class="note">To add one, first set the server-wide punishment to off and save.</p>`
           : `<label>Channel<select id="chSetup">${options(m.setup_channels,"Choose a channel")}</select></label>
              <label>Punishment<select id="chPunish">${PUNISH.map(p=>`<option>${p}</option>`).join("")}</select></label>
@@ -1648,7 +1654,7 @@ $("form").addEventListener("click", async e => {
   }
   if(act === "member_search") body.query = $("wlSearch").value;
   if(b.dataset.from && act !== "log_set" && $(b.dataset.from).value === "" || act === "channel_on" && !body.channel_id){
-    $("msg").textContent = "Pick something from the list first."; scrollTo(0,0); return;
+    $("msg").textContent = "Pick something from the list first."; return;
   }
 
   working = true; $("guild").disabled = true; $("msg").textContent = "Working…";
@@ -1669,7 +1675,6 @@ $("form").addEventListener("click", async e => {
     $("msg").textContent = err instanceof TypeError ? "Can't reach the bot right now." : err.message;
   }finally{
     working = false; $("guild").disabled = false;
-    if(top) scrollTo(0,0);
   }
 });
 const values = () => Object.fromEntries([...document.querySelectorAll("[data-k]")].map(e =>
@@ -1708,7 +1713,7 @@ $("save").onclick = async () => {
   if(Object.keys(changed).length){
     const cap = {settings:changed};
     if(changed.fail_action === "ban"){
-      if(!confirm("Ban members who use up their wrong answers? A ban is permanent, and someone can fail by honest mistake.")){ $("msg").textContent = "Nothing was saved."; scrollTo(0,0); return; }
+      if(!confirm("Ban members who use up their wrong answers? A ban is permanent, and someone can fail by honest mistake.")){ $("msg").textContent = "Nothing was saved."; return; }
       cap.confirm_ban = true;
     }
     jobs.push(["captcha",cap,drawCaptcha,"CAPTCHA"]);
@@ -1717,15 +1722,15 @@ $("save").onclick = async () => {
   if(Object.keys(linkChanged).length){
     const link = {settings:linkChanged};
     if(linkChanged.evader_action === "off"){
-      if(!await ask("Turn ban evader matching off? The stored fingerprints of banned members are deleted.")){ $("msg").textContent = "Nothing was saved."; scrollTo(0,0); return; }
+      if(!await ask("Turn ban evader matching off? The stored fingerprints of banned members are deleted.")){ $("msg").textContent = "Nothing was saved."; return; }
       link.confirm_evader_off = true;
     }
     jobs.push(["link",link,drawLink,"Link mode"]);
   }
 
-  if(!jobs.length){ $("msg").textContent = "No changes to save."; scrollTo(0,0); return; }
+  if(!jobs.length){ $("msg").textContent = "No changes to save."; return; }
   if(body.punishment === "off" && !await ask("Turn server-wide Anti-Spam off? Spammers will no longer be punished.")){
-    $("msg").textContent = "Nothing was saved."; scrollTo(0,0); return;
+    $("msg").textContent = "Nothing was saved."; return;
   }
 
   working = true; $("save").disabled = true; $("guild").disabled = true;
@@ -1738,7 +1743,7 @@ $("save").onclick = async () => {
     catch(e){ errors.push(e instanceof TypeError ? `${name}: can't reach the bot right now.` : `${name}: ${e.message}`); }
   }
   $("msg").textContent = errors.length ? errors.join(" ") : notes.join(" ") || "Saved.";
-  working = false; $("save").disabled = false; $("guild").disabled = false; scrollTo(0,0);
+  working = false; $("save").disabled = false; $("guild").disabled = false;
 };
 if(token){
   $("login").hidden = true; $("intro").hidden = true; $("app").hidden = false; $("dash").classList.add("authed");
@@ -2221,19 +2226,36 @@ if(token){
   }).observe(dash, {childList: true, subtree: true});
   scan();
 
-  // picking things in a list should not throw the page back to the top, so show the result as a short note instead
-  var st = window.scrollTo.bind(window);
-  window.scrollTo = function(){ if(quiet) return; return st.apply(window, arguments); };
-  var msg = document.getElementById("msg");
+  // every message (saved, removed, errors...) is a small notice at the bottom right that slides in from the right
+  var msg = document.getElementById("msg"), appBox = document.getElementById("app"), guildSel = document.getElementById("guild"), saveBar = document.getElementById("savebar");
   var toast = document.createElement("div");
-  toast.id = "msToast"; toast.hidden = true; toast.setAttribute("role", "status");
+  toast.id = "msToast"; toast.hidden = true; toast.setAttribute("role", "status"); toast.setAttribute("aria-live", "polite");
   document.body.appendChild(toast);
+  var hideTimer = 0, goneTimer = 0;
+  function hideToast(){
+    clearTimeout(hideTimer); clearTimeout(goneTimer);
+    toast.classList.remove("in"); toast.classList.add("out");
+    goneTimer = setTimeout(function(){ toast.hidden = true; toast.classList.remove("out"); }, 260);
+  }
+  function showToast(t){
+    clearTimeout(hideTimer); clearTimeout(goneTimer);
+    var off = (saveBar && !saveBar.hidden) ? saveBar.offsetHeight + 12 : 0;   // stay above the unsaved-changes bar
+    toast.style.bottom = "calc(" + (16 + off) + "px + env(safe-area-inset-bottom,0px))";
+    toast.textContent = t;
+    toast.hidden = false;
+    toast.classList.remove("in", "out");
+    void toast.offsetWidth;   // so the slide starts again for every new message
+    toast.classList.add("in");
+    hideTimer = setTimeout(hideToast, Math.min(9000, 3500 + t.length * 50));
+  }
+  toast.addEventListener("click", hideToast);
   if(msg) new MutationObserver(function(){
     var t = msg.textContent.trim();
-    if(!quiet || !t || t === "Working…") return;
-    toast.textContent = t; toast.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function(){ toast.hidden = true; }, 4000);
+    // with nothing else on screen (logged out, no servers) the message stays in the page
+    var keep = !!((appBox && appBox.hidden) || (guildSel && !guildSel.options.length));
+    msg.classList.toggle("keep", keep);
+    if(keep || !t || t === "Working…") return;
+    showToast(t);
   }).observe(msg, {childList: true, characterData: true, subtree: true});
   }catch(err){ console.error("Picker wiring failed:", err); }
 })();
